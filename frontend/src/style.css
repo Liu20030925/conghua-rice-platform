@@ -1,0 +1,1155 @@
+/* ============================================================
+   从化香米 · 墨田长卷 Ink Scroll · 设计系统 v7
+   宣纸为底、焦墨立骨、淡墨作气、稻青点田、朱砂落印。
+   本版要点：
+   1) 中华水墨为主视觉：纸纹、墨晕、留白、题跋、印章、竖排。
+   2) 卡片为「装裱」式纸本：细墨框 + 内衬 + 收藏印。
+   3) 粒子从四面八方汇聚成卡（v-gather），配合 PPT 式揭示。
+   4) 点击落墨、输入晕墨、按钮蘸墨，全站统一手感。
+   ============================================================ */
+:root {
+  color-scheme: light;
+
+  /* ── 宣纸 ── */
+  --bg: #f4eee0;
+  --paper: #faf6ea;
+  --paper-warm: #fdfaf1;
+  --paper-deep: #ebe2cd;
+  --paper-shade: #e2d7bf;
+  --paper-muted: #4c4638;
+  --surface: #faf6ea;
+
+  /* ── 墨 ── */
+  --ink: #211f19;
+  --ink-strong: #0d0c0a;
+  --ink-2: #2a261f;
+  --ink-3: #3c362a;
+  --muted: #443e30;
+  --ink-40: rgba(33, 31, 25, .4);
+  --ink-15: rgba(33, 31, 25, .15);
+  --ink-06: rgba(33, 31, 25, .06);
+  --ink-wash: rgba(33, 31, 25, .035);
+
+  /* ── 稻青 ── */
+  --green: #5b7353;
+  --green-deep: #3d5138;
+  --green-ink: #2c3a29;
+  --green-soft: #e4e9da;
+
+  /* ── 赭石 ── */
+  --gold: #8f6a2c;
+  --gold-ink: #55401a;
+  --gold-soft: #f1e6cb;
+
+  /* ── 黛青 ── */
+  --qing: #4a626b;
+  --qing-deep: #34474f;
+  --qing-soft: #dde6e6;
+
+  /* ── 朱砂 ── */
+  --cinnabar: #a6331f;
+  --cinnabar-deep: #7f2414;
+  --cinnabar-soft: #f6ded2;
+
+  /* ── 线 ── */
+  --line: rgba(33, 31, 25, .14);
+  --line-strong: rgba(33, 31, 25, .42);
+  --line-light: rgba(33, 31, 25, .08);
+
+  /* ── 墨影（纸上的柔影，不用发光） ── */
+  --shadow-ink: 0 1px 0 rgba(33, 31, 25, .12);
+  --shadow-soft: 0 2px 12px rgba(33, 31, 25, .06), 0 12px 30px -22px rgba(33, 31, 25, .5);
+  --shadow-hover: 0 4px 14px rgba(33, 31, 25, .1), 0 26px 46px -26px rgba(33, 31, 25, .55);
+
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 5px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-brush: cubic-bezier(0.22, 0.68, 0.18, 1);
+  --dur-fast: 160ms;
+  --dur-base: 340ms;
+  --dur-slow: 680ms;
+
+  /* 字体：书法题字 / 清逸标题 / 宋体正文 / 等宽落款 */
+  --callig: "Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", serif;
+  /* 标题不再用 ZCOOL XiaoWei：Google Fonts 分片里「回」「迎」等字渲染成实心方块（.notdef），
+     缺字时浏览器不会自动回退到后面的字体，整行标题会破。改用字库完整的思源宋体。 */
+  --display: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "Microsoft YaHei", serif;
+  --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "Microsoft YaHei", serif;
+  --sans: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", "SimSun", sans-serif;
+  --mono: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* 纸纤维 / 墨晕预置 */
+  --paper-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .18 0 0 0 0 .16 0 0 0 0 .11 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)'/%3E%3C/svg%3E");
+
+  /* Element Plus 主色映射 */
+  --el-color-primary: #5b7353;
+  --el-color-primary-light-3: #84997d;
+  --el-color-primary-light-5: #a8b8a1;
+  --el-color-primary-light-7: #c9d4c4;
+  --el-color-primary-light-8: #dbe3d5;
+  --el-color-primary-light-9: #edf1e9;
+  --el-color-primary-dark-2: #3d5138;
+  --el-color-danger: #a6331f;
+  --el-color-warning: #9a7635;
+  --el-color-success: #5b7353;
+  --el-border-radius-base: 2px;
+  --el-font-family: var(--sans);
+  --el-bg-color: var(--paper);
+}
+
+/* ============================================================
+   1. 基础
+   ============================================================ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  min-width: 320px;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.78;
+  letter-spacing: .02em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* 纸面暖光（山水层由 App.vue 提供） */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    /* 原来的「中央顶光」被去掉：固定定位的大亮斑在任何滚动位置都停在视口上方，
+       在浅纸上会形成一个可见的白色圆盘压住标题 */
+    radial-gradient(44rem 30rem at 96% 104%, rgba(154, 118, 53, .06), transparent 62%),
+    radial-gradient(40rem 28rem at 2% 92%, rgba(91, 115, 83, .045), transparent 62%);
+}
+/* 纸纤维颗粒（水墨质感的根基） */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: .55;
+  background-image: var(--paper-fiber);
+}
+
+button, input, select, textarea { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+/* 可点元素的过渡基线：没写过渡的按钮/链接也平滑起来；各组件自己声明的 transition 优先级更高，会覆盖这里 */
+button, a, [role="button"] {
+  transition:
+    transform .18s ease, opacity .18s ease, background-color .18s ease, border-color .18s ease,
+    color .18s ease, box-shadow .18s ease, padding .18s ease, filter .18s ease;
+}
+img { display: block; max-width: 100%; }
+::selection { background: var(--ink); color: var(--paper-warm); }
+:focus-visible { outline: 2px solid var(--green-deep); outline-offset: 3px; }
+
+a { color: inherit; text-decoration: none; }
+
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-thumb {
+  background:
+    linear-gradient(180deg, rgba(33, 31, 25, .38), rgba(33, 31, 25, .22));
+  border: 3px solid var(--bg);
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(33, 31, 25, .55); border: 3px solid var(--bg); }
+::-webkit-scrollbar-track { background: var(--bg); }
+
+/* ============================================================
+   2. 共享元素 · 水墨语汇
+   ============================================================ */
+.mono, .page-head .kicker { font-family: var(--mono); letter-spacing: .1em; }
+.font-display { font-family: var(--display); letter-spacing: .02em; }
+.font-callig { font-family: var(--callig); font-weight: 400; letter-spacing: .06em; }
+.vertical { writing-mode: vertical-rl; text-orientation: upright; }
+
+/* 册页装订虚线边 */
+.perf-edge { border: 1.5px dashed var(--line-strong); outline: 4px solid transparent; }
+
+/* 渐隐墨线（代替旧遥测条码） */
+.bar-code {
+  height: 8px;
+  background: linear-gradient(90deg, var(--ink-40), rgba(33, 31, 25, .16) 55%, transparent);
+}
+
+/* 印章：朱砂落印（一次性落定，禁止循环闪烁） */
+.stamp {
+  display: inline-grid;
+  place-items: center;
+  padding: 10px 14px;
+  border: 1.5px solid var(--cinnabar-deep);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1.5px var(--paper), inset 0 0 0 3px var(--cinnabar-deep);
+  color: var(--cinnabar-deep);
+  font-family: var(--serif);
+  font-weight: 900;
+  line-height: 1.15;
+  text-align: center;
+  transform: rotate(-3deg);
+  animation: stamp-fall .42s var(--ease-out) both;
+}
+@keyframes stamp-fall {
+  0% { transform: scale(1.7) rotate(-9deg); opacity: 0; filter: blur(3px); }
+  62% { transform: scale(.94) rotate(-2deg); opacity: 1; filter: blur(0); }
+  100% { transform: scale(1) rotate(-3deg); opacity: 1; }
+}
+
+/* 朱砂角印：卡片右上收藏印 */
+.corner-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--cinnabar);
+  border-radius: 1px;
+  color: var(--cinnabar);
+  font-family: var(--serif);
+  font-weight: 900;
+  font-size: 9px;
+  line-height: 1;
+  transform: rotate(-4deg);
+  opacity: .85;
+}
+
+/* ---------- 按钮：白纸墨框，悬停墨从下浸上 ---------- */
+.ink-btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--paper-warm);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13px;
+  letter-spacing: .08em;
+  cursor: pointer;
+  box-shadow: 0 1px 0 rgba(33, 31, 25, .16);
+  transition: color .3s ease, transform var(--dur-fast), box-shadow var(--dur-fast);
+}
+/* 墨自下而上浸润 */
+.ink-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ink);
+  transform: scaleY(0);
+  transform-origin: center bottom;
+  transition: transform .44s var(--ease-brush);
+}
+.ink-btn:hover { color: var(--paper-warm); transform: translateY(-1px); box-shadow: var(--shadow-hover); }
+.ink-btn:hover::before { transform: scaleY(1); }
+.ink-btn:active { transform: translateY(0); box-shadow: 0 1px 0 rgba(33, 31, 25, .2); }
+.ink-btn.red { border-color: var(--cinnabar-deep); background: var(--cinnabar); color: var(--paper-warm); }
+.ink-btn.red::before { background: var(--cinnabar-deep); }
+.ink-btn.red:hover { background: var(--cinnabar); }
+.ink-btn.ghost { border-color: var(--line-strong); background: transparent; box-shadow: none; }
+.ink-btn.ghost:hover { border-color: var(--ink); color: var(--paper-warm); }
+.ink-btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.ink-btn:disabled:hover { color: var(--ink); transform: none; }
+.ink-btn:disabled::before { transform: scaleY(0); }
+
+/* 朱砂印按钮（用于关键确认） */
+.seal-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  min-height: 44px; padding: 0 20px;
+  border: 1px solid var(--cinnabar-deep);
+  background: var(--cinnabar); color: var(--paper-warm);
+  font-family: var(--sans); font-size: 12.5px; letter-spacing: .12em;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px rgba(250, 246, 234, .18);
+  transition: background var(--dur-fast), transform var(--dur-fast);
+}
+.seal-btn:hover { background: var(--cinnabar-deep); transform: translateY(-1px); }
+
+/* 笔锋下划线链接 */
+.ink-link {
+  position: relative; display: inline-flex; align-items: center; gap: 12px;
+  min-height: 44px; color: var(--ink);
+  font-size: 13px; letter-spacing: .06em;
+}
+.ink-link::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 6px; height: 1px;
+  background: linear-gradient(90deg, var(--ink) 0%, var(--ink) 62%, transparent 100%);
+  transform: scaleX(.7); transform-origin: left; opacity: .5;
+  transition: transform .34s var(--ease-brush), opacity .3s;
+}
+.ink-link:hover::after { transform: scaleX(1); opacity: 1; }
+
+/* ---------- 卡片：装裱纸本（fx-card / ink-card 同名观感） ---------- */
+.fx-card, .ink-card {
+  position: relative;
+  background:
+    linear-gradient(178deg, rgba(255, 253, 246, .72), rgba(250, 246, 234, .96)),
+    var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 2px 15px 2px 17px;
+  box-shadow: var(--shadow-soft);
+  transition: transform .3s var(--ease-out), box-shadow .3s var(--ease-out), border-color .3s var(--ease-out);
+}
+/* 装裱内衬线：图文纸上像裱边（图片会自然覆于其上） */
+.fx-card::before, .ink-card::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  z-index: 0;
+  border: 1px solid rgba(33, 31, 25, .1);
+  pointer-events: none;
+}
+/* 收藏印：右上角朱砂小印 */
+.fx-card::after, .ink-card::after {
+  content: "印";
+  position: absolute;
+  top: 10px; right: 10px;
+  z-index: 3;
+  width: 19px; height: 19px;
+  display: grid; place-items: center;
+  border: 1px solid rgba(166, 51, 31, .85);
+  border-radius: 1px;
+  color: var(--cinnabar);
+  font-family: var(--serif);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  transform: rotate(-4deg);
+  opacity: .8;
+  pointer-events: none;
+  transition: opacity .3s, transform .3s;
+}
+.fx-card:hover::after, .ink-card:hover::after { opacity: 1; transform: rotate(0deg) scale(1.04); }
+.fx-card > *, .ink-card > * { position: relative; z-index: 1; }
+/* 卡片内图片统一作淡设色，与宣纸相合 */
+.fx-card img, .ink-card img { filter: saturate(.86) sepia(.05) contrast(1.01); }
+.fx-card:hover img, .ink-card:hover img { filter: saturate(.98) sepia(.02); }
+
+/* ============================================================
+   卡片不规则纸形：手裁撕边、上下斜切、切角、扇头、叶形、卵石
+   裁切会削掉自身阴影，需要影子的图框请在外层用 drop-shadow
+   ============================================================ */
+.shape-torn {
+  clip-path: polygon(
+    0.00% 2.20%, 7.02% 3.30%, 16.05% 3.13%, 23.30% 2.78%, 31.24% 3.17%,
+    37.73% 1.55%, 46.93% 1.93%, 53.30% 2.80%, 61.77% 1.25%, 69.15% 1.39%,
+    77.64% 2.13%, 85.01% 1.14%, 92.56% 2.04%, 97.23% 0.50%,
+    96.41% 6.91%, 97.18% 15.53%, 96.86% 23.40%, 98.06% 30.92%, 98.56% 38.85%,
+    97.30% 46.93%, 97.99% 53.98%, 98.54% 61.64%, 96.76% 69.42%, 96.66% 76.24%,
+    96.55% 84.86%, 96.51% 92.03%,
+    91.60% 98.63%, 85.31% 97.88%, 77.47% 98.77%, 68.97% 97.82%, 61.63% 98.75%,
+    54.16% 96.95%, 45.93% 97.91%, 38.51% 98.33%, 31.24% 96.86%, 22.36% 97.51%,
+    14.80% 96.90%, 7.79% 97.37%,
+    2.96% 92.15%, 2.22% 84.27%, 1.47% 77.71%, 2.57% 69.35%, 2.22% 61.60%,
+    1.26% 54.37%, 2.45% 45.95%, 1.97% 38.78%, 2.11% 31.64%, 2.48% 23.18%,
+    1.34% 15.68%, 2.90% 7.22%, 1.80% 0.60%
+  );
+}
+/* 只撕左右两边，上下留直边：适合横条图 */
+.shape-tear-h {
+  clip-path: polygon(0 0, 96.5% 1.6%, 99.1% 12%, 97.9% 26%, 99.4% 41%,
+    97.8% 56%, 99.3% 72%, 96.9% 87%, 100% 100%, 0 100%,
+    1.4% 88%, 0.2% 73%, 1.6% 58%, 0.3% 43%, 1.5% 28%, 0.4% 13%);
+}
+/* 切角梯形类已按规范 §3.4 删除，改由 shape-fan 微不对称圆角承担纸感 */
+.shape-leaf { border-radius: 56% 3px 56% 3px / 40% 3px 40% 3px; }
+.shape-stone { border-radius: 62% 38% 55% 45% / 45% 57% 43% 55%; }
+.sh-tilt-a { transform: rotate(-.9deg); }
+.sh-tilt-b { transform: rotate(1.2deg); }
+.sh-tilt-c { transform: rotate(-1.8deg); }
+/* 元素若同时带 v-gather，落定态的 transform:none 会盖掉倾斜，这里补回 */
+.gath.gathered[data-fx].sh-tilt-a { transform: rotate(-.9deg); }
+.gath.gathered[data-fx].sh-tilt-b { transform: rotate(1.2deg); }
+.gath.gathered[data-fx].sh-tilt-c { transform: rotate(-1.8deg); }
+@media (prefers-reduced-motion: reduce) {
+  .sh-tilt-a, .sh-tilt-b, .sh-tilt-c,
+  .gath.gathered[data-fx].sh-tilt-a,
+  .gath.gathered[data-fx].sh-tilt-b,
+  .gath.gathered[data-fx].sh-tilt-c { transform: none; }
+}
+.fx-card:hover, .ink-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+  border-color: rgba(33, 31, 25, .28);
+}
+
+/* 纸本块：不带装裱边，用于内嵌区块 */
+.ink-panel {
+  position: relative;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ink-40);
+  padding: 22px 24px;
+  box-shadow: var(--shadow-ink);
+}
+
+/* ---------- Element Plus 输入框：纸底 + 底墨线 ---------- */
+.el-input__wrapper, .el-textarea__inner {
+  position: relative;
+  border-radius: 2px;
+  background: rgba(253, 250, 241, .94);
+  box-shadow: 0 0 0 1px var(--line) inset;
+  transition: box-shadow .26s ease, background .26s ease;
+}
+.el-input__wrapper:hover { box-shadow: 0 0 0 1px rgba(33, 31, 25, .26) inset; }
+.el-input__wrapper.is-focus, .el-textarea__inner:focus {
+  background: var(--paper-warm);
+  box-shadow:
+    0 0 0 1px rgba(33, 31, 25, .34) inset,
+    0 5px 0 -4px rgba(166, 51, 31, .55);
+}
+.el-input__wrapper .el-input__inner { color: var(--ink); }
+.el-input__wrapper .el-input__inner::placeholder { color: var(--paper-muted); }
+.el-textarea__inner { color: var(--ink); }
+
+/* 聚焦晕墨：纸面泛起一圈淡墨 + 底墨线（JS 加 is-inking） */
+.el-input__wrapper.is-focus, .el-input__wrapper.is-inking {
+  background:
+    radial-gradient(120% 150% at 50% 120%, rgba(33, 31, 25, .07), transparent 62%),
+    var(--paper-warm);
+  box-shadow:
+    0 0 0 1px rgba(33, 31, 25, .34) inset,
+    0 5px 0 -4px rgba(166, 51, 31, .55);
+}
+.el-input__wrapper.is-inking::after {
+  content: "";
+  position: absolute;
+  left: 10px; right: 10px; bottom: 3px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--ink) 18%, var(--ink) 82%, transparent);
+  transform-origin: left;
+  animation: ink-underline .38s var(--ease-brush) both;
+  pointer-events: none;
+}
+@keyframes ink-underline {
+  from { transform: scaleX(.12); opacity: .2; }
+  to { transform: scaleX(1); opacity: .75; }
+}
+
+/* ============================================================
+   3. 关键帧与入场
+   ============================================================ */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes clip-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ink-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ticker-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes seal-breath { 0%, 100% { transform: rotate(-3deg) scale(1); } 50% { transform: rotate(-2deg) scale(1.03); } }
+
+/* 通用滚动入场（v-reveal）：只做位移+淡入，不逐帧跑 filter 模糊（大区块模糊是滚动卡顿主因之一） */
+.rv { opacity: 0; transform: translateY(20px); transition: opacity .6s var(--ease-out), transform .6s var(--ease-out); }
+.rv.rv-in { opacity: 1; transform: translateY(0); }
+
+/* 页面切换：纸页翻过（只做位移+淡入，整页模糊过渡会让切换那一下明显掉帧）。
+   时序跟换页幕布对齐：旧的快速退场，新的在幕布后面走完入场，拉开时已是完整一页 */
+.page-enter-active { transition: opacity 300ms var(--ease-out), transform 300ms var(--ease-out); }
+.page-enter-from { opacity: 0; transform: translateY(14px); }
+.page-leave-active { transition: opacity 130ms var(--ease-out), transform 130ms var(--ease-out); }
+.page-leave-to { opacity: 0; transform: translateY(-8px); }
+
+/* 图片加载淡入：配合 main.js 的 load/error 监听与兜底 */
+img { opacity: 0; transition: opacity .45s var(--ease-out); }
+img.img-in { opacity: 1; }
+
+/* ============================================================
+   4. 粒子汇聚 / PPT 式揭示（v-gather 驱动）
+   ============================================================ */
+/* 未进入视口：墨影虚影若隐若现 */
+.gath {
+  position: relative;
+  opacity: .11;
+}
+/* 墨段里的虚影：淡纸色，否则浓墨底上看不见等待中的元素 */
+.gath[data-on-ink]:not(.gathered) { opacity: .34; }
+@keyframes ghost-breathe { 0%, 100% { opacity: .05; } 50% { opacity: .16; } }
+
+/* PPT 式初始位姿（未 gathered 才生效） */
+.gath:not(.gathered)[data-fx="fly"][data-dir="up"] { transform: translateY(56px); }
+.gath:not(.gathered)[data-fx="fly"][data-dir="down"] { transform: translateY(-56px); }
+.gath:not(.gathered)[data-fx="fly"][data-dir="left"] { transform: translateX(-76px); }
+.gath:not(.gathered)[data-fx="fly"][data-dir="right"] { transform: translateX(76px); }
+.gath:not(.gathered)[data-fx="zoom"] { transform: scale(.9); }
+.gath:not(.gathered)[data-fx="flip"] { transform: perspective(1000px) rotateY(26deg) translateX(-18px); }
+.gath:not(.gathered)[data-fx="flip"][data-dir="up"] { transform: perspective(1000px) rotateX(-22deg) translateY(18px); }
+.gath:not(.gathered)[data-fx="rotate"] { transform: rotate(-2.4deg) scale(.95); }
+.gath:not(.gathered)[data-fx="bounce"] { transform: translateY(64px); }
+.gath:not(.gathered)[data-fx="wipe"] { clip-path: inset(0 100% 0 0); transform: none; }
+/* 兜底：wipe 的初态是整块被裁掉，万一观察器没派发（打印、无帧、异常滚动容器），
+   标题就永久不可见。这里给它一条纯 CSS 的自愈动画，2.5s 后自行显形。 */
+.gath:not(.gathered)[data-fx="wipe"] { animation: fx-wipe-guard 4.6s ease-out 1 forwards; }
+@keyframes fx-wipe-guard {
+  0%, 55% { opacity: .06; clip-path: inset(0 100% 0 0); }
+  85% { opacity: .8; clip-path: inset(0 0 0 0); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+.gath:not(.gathered)[data-fx="curtain"] { clip-path: inset(100% 0 0 0); transform: none; }
+.gath:not(.gathered)[data-fx="split"] { clip-path: inset(0 50% 0 50%); transform: scale(1.02); }
+
+/* 汇聚落定：墨影收拢，纸面显形 */
+.gath.gathered[data-fx] {
+  opacity: 1;
+  transform: none;
+  animation: none;
+  transition:
+    transform .8s var(--ease-brush) var(--gather-delay, 0ms),
+    opacity .6s ease var(--gather-delay, 0ms),
+    filter .6s ease var(--gather-delay, 0ms);
+}
+/* 只有真正要"擦除"的特效才补 clip-path，fly/zoom/rotate/bounce 不再从 none 过渡到 inset(0) */
+.gath.gathered[data-fx="wipe"],
+.gath.gathered[data-fx="curtain"],
+.gath.gathered[data-fx="split"],
+.gath.gathered[data-fx="flip"] {
+  clip-path: inset(0 0 0 0);
+  transition:
+    transform .8s var(--ease-brush) var(--gather-delay, 0ms),
+    opacity .6s ease var(--gather-delay, 0ms),
+    clip-path .8s var(--ease-brush) var(--gather-delay, 0ms);
+}
+.gath[data-fx="bounce"].gathered[data-fx] { animation: gather-bounce .95s var(--gather-delay, 0ms) both; }
+@keyframes gather-bounce {
+  0% { opacity: 0; transform: translateY(64px); }
+  52% { opacity: 1; transform: translateY(-10px); }
+  74% { transform: translateY(4px); }
+  88% { transform: translateY(-2px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* 落定瞬间的墨晕光圈（JS 注入 .gather-halo）：只作点睛，压住浓度，
+   否则纸面上会浮出一圈圈灰圆 */
+.gather-halo {
+  position: fixed;
+  z-index: 54;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle,
+    rgba(33, 31, 25, .1) 0%,
+    rgba(33, 31, 25, .07) 38%,
+    rgba(33, 31, 25, .03) 58%,
+    rgba(33, 31, 25, 0) 76%);
+  animation: halo-ink .92s var(--ease-out) forwards;
+}
+@keyframes halo-ink {
+  0% { transform: scale(.5); opacity: .55; }
+  100% { transform: scale(1.12); opacity: 0; }
+}
+
+/* 粒子层（JS 创建，fixed 全屏，不受卡片 overflow 裁切） */
+.ink-particles {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+.gather-dot {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  will-change: transform, opacity;
+  background: radial-gradient(circle at 36% 32%,
+    color-mix(in srgb, var(--dot-c, #211f19) 74%, #fff) 0%,
+    var(--dot-c, #211f19) 56%,
+    transparent 86%);
+  animation: dot-gather var(--dot-len, 900ms) var(--ease-brush) var(--dot-d, 0ms) forwards;
+}
+@keyframes dot-gather {
+  0% { transform: translate(var(--dot-x, 0), var(--dot-y, 0)) scale(1.15) rotate(14deg); opacity: 0; }
+  16% { opacity: 1; }
+  76% { opacity: .92; }
+  100% { transform: translate(0, 0) scale(.18) rotate(0deg); opacity: 0; }
+}
+ /* 拖尾：墨行如笔锋留下的残墨 */
+.gather-dot::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 150%;
+  height: 2px;
+  transform: translate(-50%, -50%) rotate(var(--dot-a, 0deg));
+  background: linear-gradient(90deg, var(--dot-c, #211f19), transparent);
+  opacity: .28;
+}
+
+/* 内页主区块：级联入场（总级联 ≤6 层） */
+.page-container > * { animation: ink-fade-up .72s var(--ease-out) both; }
+.page-container > *:nth-child(2) { animation-delay: .06s; }
+.page-container > *:nth-child(3) { animation-delay: .12s; }
+.page-container > *:nth-child(4) { animation-delay: .18s; }
+.page-container > *:nth-child(5) { animation-delay: .24s; }
+.page-container > *:nth-child(6) { animation-delay: .3s; }
+
+/* ============================================================
+   5. 交互动效：落墨 / 晕墨 / 蘸墨
+   ============================================================ */
+/* 点击落墨：墨点自指下洇开 */
+.ink-ripple {
+  position: fixed;
+  z-index: 80;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle,
+    rgba(33, 31, 25, .58) 0%,
+    rgba(33, 31, 25, .3) 36%,
+    rgba(33, 31, 25, .12) 58%,
+    transparent 76%);
+  filter: blur(.6px);
+  mix-blend-mode: multiply;
+  animation: ink-spread .64s cubic-bezier(.2, .75, .25, 1) forwards;
+}
+@keyframes ink-spread {
+  0% { transform: scale(.2); opacity: .95; }
+  55% { opacity: .55; }
+  100% { transform: scale(7.2); opacity: 0; }
+}
+/* 深色底上的落墨用纸色 */
+.ink-ripple.light {
+  background: radial-gradient(circle,
+    rgba(250, 246, 234, .62) 0%,
+    rgba(250, 246, 234, .28) 38%,
+    transparent 74%);
+  mix-blend-mode: normal;
+}
+
+/* 输入晕墨：聚焦时纸面泛起一圈淡墨 */
+.ink-field { position: relative; }
+.ink-field::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 120%; height: 140%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(33, 31, 25, .1), transparent 66%);
+  transition: opacity .4s ease;
+  z-index: -1;
+}
+.ink-field.is-focus::after { opacity: 1; animation: field-bloom .6s var(--ease-out); }
+@keyframes field-bloom { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.7); } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+
+/* 按键按下：纸面微陷 + 弹性回弹。
+   用独立的 scale / translate 属性而不是 transform：transform 会把按钮自己的居中位移
+   （translateX(-50%) / translateY(-50%)）整体顶掉，按下那一下按钮就跳走 */
+.press-ink { animation: press-ink .42s var(--ease-brush); }
+@keyframes press-ink {
+  0% { scale: 1; translate: 0 0; }
+  28% { scale: .93; translate: 0 2px; }
+  62% { scale: 1.04; translate: 0 -1px; }
+  100% { scale: 1; translate: 0 0; }
+}
+
+/* ============================================================
+   6. 卡片形状库 / 图案库
+   ============================================================ */
+/* 竖轴画卷形：上下卷边 */
+.shape-scroll { border-top: 3px solid var(--ink-40); border-bottom: 3px solid var(--ink-40); border-radius: 0; }
+/* 手工纸感：微不对称圆角 */
+.shape-fan { border-radius: 4px 14px 6px 14px; }
+.shape-tilt { transform: rotate(-1.1deg); }
+.shape-tilt-r { transform: rotate(1.1deg); }
+
+/* 稻穗纹样（墨色） */
+.pat-rice {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='rgba(33,31,25,0.5)' stroke-width='1.4'%3E%3Cpath d='M60 112 C 58 82, 62 52, 60 22'/%3E%3Cpath d='M60 32 q -14 -2 -18 -16 q 16 0 18 16Z' fill='rgba(33,31,25,0.35)'/%3E%3Cpath d='M60 32 q 14 -2 18 -16 q -16 0 -18 16Z' fill='rgba(33,31,25,0.35)'/%3E%3Cpath d='M60 50 q -14 -2 -18 -16 q 16 0 18 16Z' fill='rgba(33,31,25,0.25)'/%3E%3Cpath d='M60 50 q 14 -2 18 -16 q -16 0 -18 16Z' fill='rgba(33,31,25,0.25)'/%3E%3Cpath d='M60 68 q -14 -2 -18 -16 q 16 0 18 16Z' fill='rgba(33,31,25,0.18)'/%3E%3Cpath d='M60 68 q 14 -2 18 -16 q -16 0 -18 16Z' fill='rgba(33,31,25,0.18)'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 120px 120px;
+}
+/* 梯田等高线纹 */
+.pat-terrace {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='100' viewBox='0 0 150 100'%3E%3Cg fill='none' stroke='rgba(33,31,25,0.4)' stroke-width='1.3'%3E%3Cpath d='M-4 18 C 30 10, 60 26, 92 18 S 140 8, 156 16'/%3E%3Cpath d='M-4 38 C 30 30, 62 46, 94 38 S 142 28, 156 36'/%3E%3Cpath d='M-4 58 C 32 50, 64 66, 96 58 S 144 48, 156 56'/%3E%3Cpath d='M-4 78 C 34 70, 66 86, 98 78 S 146 68, 156 76'/%3E%3Cpath d='M-4 94 C 36 86, 68 100, 100 94 S 148 86, 156 92'/%3E%3C/g%3E%3Cg fill='rgba(166,51,31,0.42)'%3E%3Ccircle cx='92' cy='18' r='1.8'/%3E%3Ccircle cx='46' cy='58' r='1.8'/%3E%3Ccircle cx='120' cy='78' r='1.8'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 150px 100px;
+}
+/* 深底变体 */
+.pat-terrace-light {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='100' viewBox='0 0 150 100'%3E%3Cg fill='none' stroke='rgba(250,246,234,0.4)' stroke-width='1.3'%3E%3Cpath d='M-4 18 C 30 10, 60 26, 92 18 S 140 8, 156 16'/%3E%3Cpath d='M-4 38 C 30 30, 62 46, 94 38 S 142 28, 156 36'/%3E%3Cpath d='M-4 58 C 32 50, 64 66, 96 58 S 144 48, 156 56'/%3E%3Cpath d='M-4 78 C 34 70, 66 86, 98 78 S 146 68, 156 76'/%3E%3Cpath d='M-4 94 C 36 86, 68 100, 100 94 S 148 86, 156 92'/%3E%3C/g%3E%3Cg fill='rgba(246,222,210,0.55)'%3E%3Ccircle cx='92' cy='18' r='1.8'/%3E%3Ccircle cx='46' cy='58' r='1.8'/%3E%3Ccircle cx='120' cy='78' r='1.8'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 150px 100px;
+}
+/* 水波纹分幅条（.pat-retro 旧名已按规范删除，统一用 .pat-wave） */
+.pat-wave {
+  height: 12px;
+  background: repeating-radial-gradient(circle at 50% 140%,
+    transparent 0 10px, rgba(33, 31, 25, .12) 10px 12px,
+    transparent 12px 22px, rgba(33, 31, 25, .08) 22px 24px,
+    transparent 24px 34px, rgba(33, 31, 25, .05) 34px 36px);
+}
+
+/* ============================================================
+   7. 内页刊头
+   ============================================================ */
+.page-head {
+  position: relative;
+  margin-bottom: 18px;
+  padding: 14px 0 10px;
+  border-top: 3px solid var(--ink);
+  text-align: left;
+}
+/* 朱砂起笔：题头左侧一段朱线 */
+.page-head::before {
+  content: "";
+  position: absolute;
+  top: -3px; left: 0;
+  width: clamp(64px, 14%, 150px);
+  height: 3px;
+  background: var(--cinnabar);
+}
+.page-head .kicker {
+  display: inline-flex; align-items: center; gap: 10px;
+  color: var(--green-deep); font-size: 11px; font-weight: 600;
+}
+.page-head .kicker::before { content: ""; width: 5px; height: 14px; background: var(--cinnabar); }
+.page-head h1 {
+  margin: 9px 0 5px;
+  color: var(--ink);
+  font-family: var(--callig);
+  font-size: clamp(27px, 3.1vw, 42px);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: .04em;
+  animation: clip-reveal .8s var(--ease-brush) both;
+}
+.page-head .sub { max-width: 640px; margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.85; }
+.page-head .orn { display: none; }
+.page-container { max-width: 1200px; margin: 0 auto; padding: 4px 0 40px; }
+
+/* 分幅线：墨线 + 小印 */
+.seam {
+  display: flex; align-items: center; gap: 10px;
+  margin: 64px 0;
+  border: 0; height: auto;
+}
+.seam::before { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--ink-40), transparent 72%); }
+.seam::after {
+  content: ""; width: 10px; height: 10px;
+  border: 1.5px solid var(--cinnabar); opacity: .85; transform: rotate(-4deg);
+}
+
+/* ============================================================
+   8. Element Plus 全量覆盖
+   ============================================================ */
+.el-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-soft);
+}
+.el-card__header { position: relative; border-bottom: 1px solid var(--line-light); }
+.el-card__header::after {
+  content: ""; position: absolute; left: 0; bottom: -1px; width: 34px; height: 2px;
+  background: linear-gradient(90deg, var(--ink) 60%, transparent);
+}
+
+/* 按钮 */
+.el-button {
+  border-radius: 2px;
+  font-family: var(--sans);
+  letter-spacing: .04em;
+  transition: background .28s var(--ease-brush), border-color .2s, color .2s, transform .18s, box-shadow .2s;
+}
+.el-button--primary {
+  background: var(--green-deep);
+  border-color: var(--green-ink);
+  color: var(--paper-warm);
+  box-shadow: 0 1px 0 rgba(33, 31, 25, .2);
+}
+.el-button--primary:hover, .el-button--primary:focus {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper-warm);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-hover);
+}
+.el-button--primary:active { transform: translateY(0); }
+.el-button--danger { background: var(--cinnabar); border-color: var(--cinnabar-deep); }
+.el-button--danger:hover { background: var(--cinnabar-deep); border-color: var(--cinnabar-deep); }
+.el-button--default { background: var(--paper-warm); border-color: var(--line-strong); color: var(--ink); }
+.el-button--default:hover { background: var(--ink); border-color: var(--ink); color: var(--paper-warm); }
+.el-button.is-text, .el-button--text { color: var(--green-deep); }
+
+/* 表格 */
+.el-table {
+  --el-table-bg-color: var(--paper);
+  --el-table-tr-bg-color: var(--paper);
+  --el-table-header-bg-color: var(--paper-deep);
+  --el-table-border-color: var(--line-light);
+  --el-table-row-hover-bg-color: var(--ink-06);
+  font-family: var(--sans);
+}
+.el-table th.el-table__cell { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .06em; }
+.el-table .el-table__cell { color: var(--ink); font-size: 13px; }
+.el-table .el-table__row--striped td { background: var(--ink-06); }
+
+/* 分页 */
+.el-pagination { font-family: var(--sans); color: var(--muted); }
+.el-pagination .el-pager li { border-radius: 2px; }
+.el-pagination .el-pager li.is-active { background: var(--green-deep); color: var(--paper-warm); }
+
+/* 标签 */
+.el-tag { border-radius: 2px; font-family: var(--sans); border: 1px solid transparent; }
+.el-tag--success { background: var(--green-soft); color: var(--green-deep); }
+.el-tag--warning { background: var(--gold-soft); color: var(--gold-ink); }
+.el-tag--danger { background: var(--cinnabar-soft); color: var(--cinnabar-deep); }
+.el-tag--info { background: var(--qing-soft); color: var(--qing-deep); }
+
+/* 对话框：卷轴开卷 */
+.el-dialog {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: 0 18px 60px rgba(33, 31, 25, .22);
+  overflow: hidden;
+}
+.el-dialog::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px;
+  background: linear-gradient(90deg, var(--ink), var(--ink-2) 52%, var(--cinnabar) 52%, var(--cinnabar) 56%, var(--ink-2) 56%);
+  opacity: .82;
+}
+.el-dialog__title { font-family: var(--display); color: var(--ink); }
+.el-dialog__header::after {
+  content: ""; display: block; width: 34px; height: 2px; margin-top: 9px;
+  background: linear-gradient(90deg, var(--ink) 60%, transparent);
+}
+.el-dialog__footer { border-top: 1px solid var(--line-light); }
+.el-overlay { background: rgba(19, 18, 16, .42); backdrop-filter: blur(2px); }
+
+/* 选择器 / 开关 / 上传 */
+.el-select__wrapper { background: rgba(253, 250, 241, .94); box-shadow: 0 0 0 1px var(--line) inset; border-radius: 2px; }
+.el-select__wrapper.is-focused { box-shadow: 0 0 0 1px rgba(33, 31, 25, .34) inset; }
+.el-select__placeholder { color: var(--paper-muted); }
+.el-upload-dragger { border: 1px dashed var(--line-strong); background: var(--paper); }
+.el-upload-dragger:hover, .el-upload-dragger.is-dragover { border-color: var(--green); background: var(--paper-warm); }
+.el-switch.is-checked .el-switch__core { background: var(--green-deep); border-color: var(--green-ink); }
+.el-checkbox__inner, .el-radio__inner { border-radius: 1px; }
+.el-checkbox__input.is-checked .el-checkbox__inner,
+.el-radio__input.is-checked .el-radio__inner { background: var(--green-deep); border-color: var(--green-deep); }
+
+/* 消息 / 通知 */
+.el-message { background: var(--paper-warm); border: 1px solid var(--line); box-shadow: var(--shadow-hover); border-radius: 2px; }
+.el-message--success .el-message__content { color: var(--green-deep); }
+.el-message--warning .el-message__content { color: var(--gold-ink); }
+.el-message--error .el-message__content { color: var(--cinnabar-deep); }
+.el-notification { background: var(--paper); border: 1px solid var(--line); box-shadow: var(--shadow-hover); border-radius: 2px; }
+
+/* 下拉 / 气泡 */
+.el-dropdown-menu, .el-popover { background: var(--paper-warm); border: 1px solid var(--line); box-shadow: var(--shadow-hover); }
+.el-dropdown-menu__item:hover { background: var(--ink-06); color: var(--ink); }
+
+/* 表单 */
+.el-form-item__label { color: var(--muted); font-size: 12.5px; letter-spacing: .04em; }
+.el-form-item.is-error .el-input__wrapper { box-shadow: 0 0 0 1px var(--cinnabar) inset; }
+.el-loading-mask { background: rgba(244, 238, 224, .78); backdrop-filter: blur(1px); }
+
+/* ============================================================
+   9. 管理后台窄屏兜底（views/admin 共用；各页面是 scoped 样式，
+      本区块用 .admin .main 前缀保证优先级，避免逐页重复改）
+   ============================================================ */
+.admin .main .head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.admin .main .el-table { width: 100%; }
+
+@media (max-width: 1200px) {
+  .admin .main { padding: 18px 16px; }
+  .admin .main .el-card__body { padding: 12px 10px; }
+  .admin .main .el-table { font-size: 13px; }
+  .admin .main .el-table .cell { padding: 0 8px; }
+}
+
+@media (max-width: 900px) {
+  .admin .main .head { flex-direction: column; align-items: stretch; }
+  .admin .main .head > * { width: 100% !important; }
+  .admin .main .el-dialog { width: 92vw !important; margin-top: 6vh; }
+  .admin .main .el-pagination { flex-wrap: wrap; justify-content: center; row-gap: 6px; }
+  .admin .main .el-form--inline .el-form-item { margin-right: 0; width: 100%; }
+}
+
+/* ============================================================
+   10. 响应式与可访问性
+   ============================================================ */
+@media (max-width: 640px) {
+  .page-head { margin-bottom: 22px; padding-top: 18px; }
+  .page-head h1 { font-size: 34px; }
+  .seam { margin: 42px 0; }
+  .calig-bg, .callig-bg { font-size: 88px !important; }
+  .vert-title { display: none; }
+}
+
+@media (hover: none) {
+  .fx-card:hover, .ink-card:hover { transform: none; box-shadow: var(--shadow-soft); }
+  .ink-btn:hover { transform: none; box-shadow: 0 1px 0 rgba(33, 31, 25, .16); }
+  .ink-btn:hover::before { transform: scaleY(0); }
+  .ink-btn:active::before { transform: scaleY(1); }
+  .ink-btn:active { color: var(--paper-warm); }
+  .fx-card:active, .ink-card:active { transform: translateY(1px); }
+}
+
+/* ============================================================
+   页面签名动效 · 每页只用一处，只动 transform / opacity
+   统一基调：内页题头的朱砂起笔自左写出；各页再配一处小动作
+   元素加 sig-* 类，用 --sig-delay 控制先后
+   ============================================================ */
+.page-head::before {
+  transform-origin: 0 50%;
+  animation: sig-rule .78s var(--ease-out) .08s both;
+}
+
+.sig-stamp { animation: sig-stamp .64s var(--ease-brush) var(--sig-delay, .18s) both; }
+.sig-rule { transform-origin: 0 50%; animation: sig-rule .78s var(--ease-out) var(--sig-delay, .1s) both; }
+.sig-curtain { transform-origin: 50% 0; animation: sig-curtain .88s var(--ease-brush) var(--sig-delay, .08s) both; }
+.sig-rise { animation: sig-rise .62s var(--ease-out) var(--sig-delay, .12s) both; }
+.sig-fan { animation: sig-fan .66s var(--ease-out) var(--sig-delay, .12s) both; }
+.sig-slip { animation: sig-slip .56s var(--ease-out) var(--sig-delay, 0ms) both; }
+.sig-dot { animation: sig-dot .52s var(--ease-out) var(--sig-delay, .1s) both; }
+
+@keyframes sig-rule { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes sig-stamp {
+  0% { opacity: 0; transform: scale(1.55) rotate(calc(var(--sig-rot, 0deg) + 8deg)); }
+  60% { opacity: 1; transform: scale(.94) rotate(var(--sig-rot, 0deg)); }
+  100% { opacity: 1; transform: scale(1) rotate(var(--sig-rot, 0deg)); }
+}
+@keyframes sig-curtain { from { transform: scaleY(1); } to { transform: scaleY(0); } }
+@keyframes sig-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes sig-fan { from { opacity: 0; transform: translateY(12px) rotate(-1.4deg); } }
+@keyframes sig-slip { from { opacity: 0; transform: translateX(-12px); } }
+@keyframes sig-dot {
+  0% { opacity: 0; transform: scale(.45); }
+  62% { transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .rv { opacity: 1; transform: none; filter: none; }
+  .gath, .gath:not(.gathered) { opacity: 1; transform: none; filter: none; clip-path: none; }
+  .ink-ripple, .gather-halo, .ink-particles { display: none !important; }
+}
+
+/* ============================================================
+   11. 田野功能页 · 与首页同源的宣纸工作台
+   答题 / 投稿 / 个人主页共用。功能信息留在纸面，照片只做右侧远景。
+   ============================================================ */
+/* 纸本页是一列纵向排布：需要吃掉剩余高度的区块（正文输入框、问答记录、错题列表）靠 flex:1 撑满，
+   页面再由 v-fit 整体等比缩进一屏——不再靠削边距、压配图比例去挤 */
+.paper-page {
+  --field-accent: var(--green-deep);
+  --field-warm: var(--gold-ink);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1240px;
+  min-height: calc(100vh - var(--nav-h, 56px) - 120px);
+  margin: 0 auto;
+  padding: 14px 0 52px;
+  color: var(--ink);
+}
+.paper-page .pb { border-top-color: var(--ink); }
+.paper-page .pb-title { font-family: var(--callig); font-size: clamp(30px, 3vw, 42px); letter-spacing: .04em; }
+.paper-page .pb-kicker { color: var(--field-accent); }
+.paper-page .pb-mark { color: var(--cinnabar); border-color: var(--cinnabar); background: rgba(166, 51, 31, .04); }
+.paper-page .pb-rule { background: repeating-linear-gradient(90deg, var(--line-strong) 0 3px, transparent 3px 8px); }
+.paper-page .pb-desc, .paper-page .pb-note { color: var(--muted); }
+.paper-page .pb-note i { background: var(--cinnabar); }
+.paper-page .fx-card,
+.paper-page .el-card {
+  --el-card-bg-color: var(--paper);
+  --el-card-border-color: var(--line);
+  --el-card-text-color: var(--ink);
+  background: linear-gradient(150deg, rgba(253, 250, 241, .96), rgba(250, 246, 234, .92));
+  border-color: var(--line);
+  border-radius: 2px 14px 2px 14px;
+  color: var(--ink);
+  box-shadow: var(--shadow-soft);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.paper-page .fx-card:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--shadow-hover); }
+.paper-page .el-card__header { border-bottom-color: var(--line); color: var(--ink); }
+.paper-page .el-form-item__label { color: var(--ink-3); }
+.paper-page .el-input__wrapper,
+.paper-page .el-select__wrapper,
+.paper-page .el-textarea__inner {
+  background: rgba(253, 250, 241, .78);
+  box-shadow: 0 0 0 1px var(--line) inset;
+  color: var(--ink);
+}
+.paper-page .el-input__inner,
+.paper-page .el-textarea__inner,
+.paper-page .el-select__selected-item { color: var(--ink); }
+.paper-page .el-input__inner::placeholder,
+.paper-page .el-textarea__inner::placeholder,
+.paper-page .el-select__placeholder { color: var(--paper-muted); -webkit-text-fill-color: var(--paper-muted); }
+.paper-page .el-radio { --el-radio-text-color: var(--ink-2); }
+.paper-page .el-tag { --el-tag-bg-color: var(--green-soft); --el-tag-border-color: rgba(91, 115, 83, .28); --el-tag-text-color: var(--green-deep); }
+.paper-page .el-pagination { --el-pagination-text-color: var(--muted); --el-pagination-button-bg-color: var(--paper-warm); }
+.paper-page .el-pager li { background: var(--paper-warm); color: var(--muted); }
+.paper-page .el-pager li.is-active { background: var(--green-deep); color: var(--paper-warm); }
+.paper-page .el-empty__description p { color: var(--muted); }
+.paper-page .el-loading-mask { background: rgba(244, 238, 224, .76); }
+.paper-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: rgba(250, 246, 234, .66);
+  color: var(--ink-2);
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: .05em;
+  cursor: pointer;
+}
+.paper-tool:hover { background: var(--ink); border-color: var(--ink); color: var(--paper-warm); transform: translateY(-1px); }
+.paper-tool.primary { border-color: var(--green-deep); color: var(--green-deep); }
+.paper-tool.primary:hover { background: var(--green-deep); color: var(--paper-warm); }
+.paper-tool b { color: var(--cinnabar); font-family: var(--mono); font-weight: 500; }
+.paper-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--field-accent);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .18em;
+}
+.paper-kicker::before { content: ""; width: 22px; height: 1px; background: currentColor; }
+.paper-section-title { color: var(--ink); font-family: var(--display); font-size: 18px; font-weight: 600; }
+.paper-page .btn-ink.el-button {
+  --el-button-bg-color: var(--green-deep);
+  --el-button-border-color: var(--green-deep);
+  --el-button-text-color: var(--paper-warm);
+  --el-button-hover-bg-color: var(--ink);
+  --el-button-hover-border-color: var(--ink);
+  --el-button-hover-text-color: var(--paper-warm);
+  min-height: 46px;
+}
+.paper-page .btn-ink.el-button::before { display: none; }
+.paper-page .btn-ink.el-button:hover { color: var(--paper-warm) !important; border-color: var(--ink) !important; }
+.paper-page .el-button--default {
+  --el-button-bg-color: var(--paper-warm);
+  --el-button-border-color: var(--line-strong);
+  --el-button-text-color: var(--ink);
+  --el-button-hover-bg-color: var(--ink);
+  --el-button-hover-border-color: var(--ink);
+  --el-button-hover-text-color: var(--paper-warm);
+}
+.paper-page .mono { color: var(--muted); }
+
+@media (max-width: 800px) {
+  .paper-page { padding: 8px 0 36px; }
+  .paper-page .pb-title { font-size: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper-page .fx-card:hover, .paper-tool:hover { transform: none; }
+}
+
+/* ============ 纸感元素语言（参考深绿金穗版的器物感） ============ */
+/* 墨绿 Ink _tile：统计数字块，金铜字 + 穗图标，打破整页浅色的平淡 */
+.ink-tile {
+  position: relative;
+  background: linear-gradient(160deg, #26382a, #1c2b1f 78%);
+  border: 1px solid #3d5438;
+  outline: 1px solid rgba(143, 106, 44, .35);
+  outline-offset: 2px;
+  color: #e6d5a8;
+  box-shadow: 0 14px 30px -22px rgba(23, 32, 22, .8);
+}
+.ink-tile::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(227, 200, 148, .18);
+  pointer-events: none;
+}
+.ink-tile b, .ink-tile strong { color: #e3c894; }
+.ink-tile small { color: rgba(230, 213, 168, .78); }
+/* 角签：卡片四角的两道铜勾，器物裱装感 */
+.corner-marks { position: relative; }
+.corner-marks::before, .corner-marks::after {
+  content: "";
+  position: absolute;
+  width: 14px; height: 14px;
+  border-color: rgba(143, 106, 44, .65);
+  border-style: solid;
+  pointer-events: none;
+}
+.corner-marks::before { top: -5px; left: -5px; border-width: 1.5px 0 0 1.5px; }
+.corner-marks::after { bottom: -5px; right: -5px; border-width: 0 1.5px 1.5px 0; }
+/* 双线裱框：照片与重点纸面 */
+.paper-frame {
+  border: 1px solid rgba(85, 64, 26, .5);
+  outline: 1px solid rgba(143, 106, 44, .3);
+  outline-offset: 3px;
+}
+/* 穗形小图标（线稿铜墨） */
+.ear-ico { display: inline-block; width: 14px; height: 20px; flex: none; }
+.ear-ico svg { width: 100%; height: 100%; display: block; }
+.ear-ico .s { stroke: currentColor; stroke-width: 1.6; fill: none; }
+.ear-ico .g { stroke: currentColor; stroke-width: 1.2; fill: rgba(143, 106, 44, .14); }
+/* 去规整：纸面微歪 + 手绘下划线 */
+.paper-page .tilt-l { transform: rotate(-.35deg); }
+.paper-page .tilt-r { transform: rotate(.4deg); }
+.hand-rule {
+  height: 3px;
+  border: 0;
+  margin: 6px 0 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 4' preserveAspectRatio='none'%3E%3Cpath d='M1 2.6C22 1.2 44 3.4 66 2.2C88 1.1 104 3 119 1.8' fill='none' stroke='%238f6a2c' stroke-width='1.4'/%3E%3C/svg%3E") repeat-x;
+  background-size: 120px 3px;
+  opacity: .8;
+}
+/* 小字可读性：纸感页最小字号抬到 10px，注脚加深 */
+.paper-page .pb-kicker { font-size: 10.5px; }
+.paper-page .pb-note { font-size: 11px; color: var(--ink-3); }
+.paper-page .pb-desc { font-size: 12.5px; color: var(--ink-3); }
+
+/* 矮视口不再单独「压」书眉：整页由 v-fit 等比小一号，书眉与正文的比例保持不变 */
+
+/* 打印/导出 PDF：不播放入场动画，内容直接成形，装饰层不外溢 */@media print {
+  .gath, .gath:not(.gathered) {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    clip-path: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+  .rv { opacity: 1; transform: none; filter: none; }
+  .ink-ripple, .gather-halo, .ink-particles { display: none !important; }
+  .fx-card, .ink-card { box-shadow: none; }
+}

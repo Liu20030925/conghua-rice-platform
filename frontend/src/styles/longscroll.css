@@ -1,0 +1,383 @@
+/* ============================================================
+   墨田长卷 · 一田两境 —— 系统层
+   ------------------------------------------------------------
+   这一层不改页面结构，只做四件事：
+   1) 把全站动效收进一套令牌（一个曲线、五档时长），并去掉会触发重排的过渡；
+   2) 给「纸境」的功能页各落一处签名背景（答题纸 / 水镜 / 晒稿 / 谷仓 / 晨雾），
+      背景只有一层，全部固定在视口、不占文档流，因此不影响一屏测量；
+   3) 收敛按钮、卡片、抽屉、弹窗的手感，让各页看起来是同一本长卷；
+   4) 统一「减少动态效果」的兜底：直接成形，不做位移与缩放。
+   夜境（地图 / 星图 / 运营大屏）仍用 stage.css 的深色变量，这里只补夜境的静噪。
+   ============================================================ */
+
+/* ---------- 0. 令牌：全站只有一套节奏 ---------- */
+:root {
+  --dur-press: 110ms;   /* 按压 */
+  --dur-micro: 150ms;   /* 选中、图标、开关 */
+  --dur-hover: 160ms;   /* 悬停 */
+  --dur-block: 220ms;   /* 弹窗、抽屉、卡片落定 */
+  --dur-scene: 260ms;   /* 区块、图表入场 */
+  --dur-exit: 180ms;    /* 退出比进入快 */
+
+  /* 覆盖 v7 的历史令牌：--dur-fast/base/slow 被上百处引用，改这里等于全站收口。
+     原来 340ms / 680ms 的节奏偏慢，点下去像在等它。 */
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 280ms;
+
+  --ease-soft: cubic-bezier(.16, 1, .3, 1);
+  --lift: -1px;
+
+  /* 一田两境的扩展语义色：页面只换背景与强调，不另起一套设计。 */
+  --barn: #6e5b46;
+  --night-bg: #0b1117;
+  --night-surface: #121d24;
+  --night-ink: #f2eee2;
+  --night-muted: #a8b2b0;
+  --night-line: rgba(221, 230, 230, .16);
+  --night-gold: #d0a55f;
+  --night-qing: #7fa6b2;
+
+  /* 纸境五页的签名底色（各页只改 --page-wash 与 --page-mark） */
+  --page-wash: linear-gradient(180deg, #f6f2e6, #f1ebdc 68%, #ece5d4);
+  --page-mark: rgba(33, 31, 25, .045);
+}
+
+/* ---------- 1. 动效纪律 ---------- */
+/* 可点元素只过渡合成属性；颜色、边框和阴影直接落态，避免多属性重绘。 */
+button, a, [role="button"] {
+  transition-property: transform, opacity !important;
+  transition-duration: var(--dur-hover);
+  transition-timing-function: var(--ease-out);
+}
+/* 全站按压：只缩 1.5%，不做弹跳 */
+.ink-btn:active:not(:disabled),
+.paper-tool:active:not(:disabled),
+.st-btn:active:not(:disabled),
+button.arc-tag:active,
+button.tier-card:active,
+button.spot-tag:active { transform: scale(.985); }
+/* 卡片悬停抬 3px 以内：原先是 4px，配合大阴影会有「弹出来」的错觉 */
+.fx-card:hover, .ink-card:hover { transform: translateY(-2px); }
+.fx-card, .ink-card, .el-card {
+  transition-property: transform, opacity !important;
+  transition-duration: var(--dur-hover);
+  transition-timing-function: var(--ease-out);
+}
+
+/* 区块入场由 v-reveal / v-gather 单独负责，避免和全页动画叠加。 */
+.page-container > * {
+  animation: none;
+}
+/* 指令只保留 6px 内的位移与透明度，不再创建粒子、墨晕和裁切动画。 */
+.gath {
+  opacity: 0;
+  transform: translate3d(var(--gather-x, 0), var(--gather-y, 6px), 0);
+  transition: transform var(--dur-scene) var(--ease-out), opacity var(--dur-scene) var(--ease-out);
+}
+.gath.gathered { opacity: 1; transform: none; }
+.rv {
+  opacity: 0; transform: translate3d(0, 6px, 0); filter: none;
+  transition: transform var(--dur-scene) var(--ease-out), opacity var(--dur-scene) var(--ease-out);
+}
+.rv.rv-in { opacity: 1; transform: none; }
+
+/* ---------- 2. 纸境：每页一处签名背景 ---------- */
+/* 一层固定底：渐变 + 一处可辨识的纹样。z-index:-1 落在页面自己的层叠上下文里，
+   所以它在正文之下、在 body 纸纹之上，不参与布局 */
+.paper-page::before,
+.articles-page::before,
+.mistakes-page::before,
+.adaptive-page::before,
+.search-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--page-wash);
+}
+
+/* 答题闯关｜答题纸：方格的边角淡出，中间留白给题签堆 */
+.quiz-page { --page-wash: linear-gradient(180deg, #f7f4e7 0%, #eef0df 58%, #e3e9d4 100%); }
+.quiz-page::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(61, 81, 56, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(61, 81, 56, .055) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: radial-gradient(120% 96% at 50% 42%, #000 34%, transparent 78%);
+  mask-image: radial-gradient(120% 96% at 50% 42%, #000 34%, transparent 78%);
+}
+
+/* 智能问答｜雨后水镜：水纹从底边一圈圈推开，慢到只当质感，不当动画看 */
+.qa-page { --page-wash: linear-gradient(180deg, #eff2ea 0%, #e4ebe8 52%, #dbe6e4 100%); }
+.qa-page::after {
+  content: "";
+  position: fixed;
+  left: 50%;
+  bottom: -46vh;
+  z-index: -1;
+  width: 150vmax;
+  height: 150vmax;
+  margin-left: -75vmax;
+  pointer-events: none;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle at 50% 50%,
+    rgba(74, 98, 107, .085) 0 1px, transparent 1px 34px);
+  -webkit-mask-image: radial-gradient(closest-side, #000 22%, transparent 62%);
+  mask-image: radial-gradient(closest-side, #000 22%, transparent 62%);
+  animation: qa-ripple 34s linear infinite;
+}
+@keyframes qa-ripple {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(0, 0, 0) scale(1.06); }
+}
+
+/* 稻香投稿｜午后晒稿：左上角一块被日头晒暖的纸，左沿是线装书的订口 */
+.contribute-page { --page-wash: linear-gradient(205deg, #fdf8ea 0%, #f7eed6 46%, #efe2c6 100%); }
+.contribute-page::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 46px;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(circle, rgba(33, 31, 25, .16) 0 2.5px, transparent 3px);
+  background-size: 100% 34px;
+  background-position: 50% 18px;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 8%, #000 92%, transparent);
+  opacity: .8;
+}
+
+/* 个人主页｜暮色谷仓：地平线往下压一层暖褐，右缘立一块「仓」字木牌 */
+.personal-page { --page-wash: linear-gradient(180deg, #f6efe3 0%, #efe5d5 56%, #e6d8c3 100%); }
+.personal-page::after {
+  content: "仓";
+  position: fixed;
+  right: max(2vw, 18px);
+  bottom: 4vh;
+  z-index: -1;
+  color: rgba(110, 91, 70, .07);
+  font-family: var(--callig);
+  font-size: clamp(180px, 22vw, 320px);
+  line-height: 1;
+  pointer-events: none;
+  transform: rotate(-2deg);
+}
+
+/* 田野档案｜晨雾入田：宣纸由亮米白沉入浅赭，底部仅留一圈梯田等高线。 */
+.articles-page { --page-wash: linear-gradient(180deg, #f5f0e4 0%, #f1eadb 52%, #ece4d3 100%); }
+.articles-page::after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  height: 42vh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    repeating-radial-gradient(ellipse at 50% 120%, transparent 0 26px, rgba(143, 106, 44, .055) 27px 28px, transparent 29px 42px),
+    radial-gradient(70% 90% at 16% 100%, rgba(91, 115, 83, .075), transparent 70%);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 46%);
+  mask-image: linear-gradient(180deg, transparent, #000 46%);
+}
+
+/* 错题本｜朱批修田：暖纸配左沿双朱线，红色只给批注，不给整页。 */
+.mistakes-page {
+  --page-wash: linear-gradient(180deg, #f7f0e4, #f2e8da 58%, #efe2d3);
+  --st-a: var(--cinnabar); --st-b: var(--gold-ink);
+  --st-ink: var(--ink); --st-ink-2: var(--ink-2); --st-ink-3: var(--ink-3); --st-mut: var(--muted);
+  --st-line: var(--line); --st-line-2: var(--line-strong);
+  --st-card: rgba(253, 250, 241, .96); --st-card-2: var(--paper);
+}
+.mistakes-page::after {
+  content: "";
+  position: fixed;
+  left: clamp(10px, 3vw, 44px);
+  top: 16vh;
+  bottom: 16vh;
+  width: 6px;
+  z-index: -1;
+  pointer-events: none;
+  border-left: 1px solid rgba(166, 51, 31, .34);
+  border-right: 1px solid rgba(166, 51, 31, .14);
+  opacity: .9;
+}
+
+/* AI 自适应｜同一片秧青试炼田，只用难度签区分，不再使用整页紫色。 */
+.adaptive-page {
+  --page-wash: linear-gradient(180deg, #f3f3e7 0%, #e7edde 56%, #dce6d4 100%);
+  --st-a: var(--green-deep); --st-b: var(--gold-ink);
+  --st-ink: var(--ink); --st-ink-2: var(--ink-2); --st-ink-3: var(--ink-3); --st-mut: var(--muted);
+  --st-line: var(--line); --st-line-2: var(--line-strong);
+  --st-card: rgba(253, 250, 241, .96); --st-card-2: var(--paper);
+}
+.adaptive-page::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg, transparent 0 74%, rgba(91, 115, 83, .045) 74% 74.2%, transparent 74.2%),
+    radial-gradient(80% 60% at 50% 0%, rgba(255, 255, 255, .44), transparent 68%);
+}
+
+/* 搜索｜溪畔索引：浅黛青纸面与一道斜光，检索框是唯一视觉中心。 */
+.search-page { --page-wash: linear-gradient(180deg, #eff2ec 0%, #e7ede7 52%, #e2eae7 100%); }
+.search-page::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(128deg, transparent 0 70%, rgba(74, 98, 107, .055) 70% 70.15%, transparent 70.15%);
+}
+
+/* ---------- 3. 组件收敛 ---------- */
+/* 纸页卡片：底色用实纸，不用半透明——半透明卡在浅纸上会和背景糊成一片，
+   远看就是一整块发白。边线与投影只负责把卡从纸上「裱」起来 */
+.paper-page .fx-card,
+.paper-page .el-card {
+  background: linear-gradient(162deg, #fdfaf1 0%, #faf6ea 76%);
+  border-color: rgba(33, 31, 25, .18);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 16px 36px -30px rgba(33, 31, 25, .55);
+}
+/* 问答卡：整页最大的纸面，必须有一条硬边，否则远看像一整块发白的底 */
+.qa-page .qa-card.el-card {
+  border-color: rgba(33, 31, 25, .26);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 20px 44px -32px rgba(33, 31, 25, .6);
+}
+.qa-page .qa-card.el-card::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 2px; z-index: 1;
+  background: linear-gradient(90deg, var(--green-deep), rgba(61, 81, 56, .18) 46%, transparent);
+}
+/* 卡片里的小标题与说明：保证在投影与纸纹上仍然吃得住 */
+.paper-page .fx-card h3,
+.paper-page .el-card h3 { color: var(--ink); }
+
+/* 抽屉：进入 240ms、退出 180ms；内容不再逐块延迟 460ms 落下 */
+.sd { transition: transform var(--dur-block) var(--ease-out), visibility 0s linear var(--dur-block); }
+.sd.open { transition: transform var(--dur-block) var(--ease-out); }
+.sd.open .sd-body > * { animation: sd-in var(--dur-block) var(--ease-out) both; }
+.sd.open .sd-body > *:nth-child(2) { animation-delay: 40ms; }
+.sd.open .sd-body > *:nth-child(3) { animation-delay: 80ms; }
+.sd.open .sd-body > *:nth-child(4) { animation-delay: 120ms; }
+.sd.open .sd-body > *:nth-child(n + 5) { animation-delay: 160ms; }
+
+/* 弹窗：遮罩淡入，内容只做 6px 上浮 */
+.el-overlay { transition: opacity var(--dur-block) var(--ease-out); }
+.el-dialog { border-radius: 2px; }
+.dialog-fade-enter-active .el-dialog,
+.dialog-fade-leave-active .el-dialog {
+  transition: transform var(--dur-block) var(--ease-out), opacity var(--dur-block) var(--ease-out);
+}
+.dialog-fade-enter-from .el-dialog,
+.dialog-fade-leave-to .el-dialog { transform: translateY(6px); opacity: 0; }
+.el-message-box { border-radius: 2px; }
+
+/* 按钮：主按钮的墨色浸染改为 220ms 的整块淡入，不再逐帧重绘渐变 */
+.ink-btn::before { transition: transform var(--dur-block) var(--ease-out); }
+.ink-btn:hover { transform: translateY(var(--lift)); }
+/* 夜境按钮加一点位移反馈，和纸境同一手感 */
+.st-btn:hover { transform: translateY(var(--lift)); }
+.st-btn:active { transform: translateY(0); }
+
+/* 表格与列表行：只做底色过渡，禁止位移 */
+.el-table__row { transition: background-color var(--dur-micro) var(--ease-out); }
+.el-table__row:hover > td { background-color: rgba(33, 31, 25, .028) !important; }
+
+/* 输入框：聚焦时下划线由中间展开（只动 transform） */
+.el-input__wrapper, .el-textarea__inner {
+  transition: box-shadow var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+
+/* 空状态：说明文字始终可读，图示退到次级 */
+.el-empty__description p { font-size: 13px; line-height: 1.8; color: var(--muted); }
+.el-empty__image { opacity: .9; }
+
+/* 分页：当前页只换底色与字色，不做缩放 */
+.el-pager li { transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+
+/* 滚动条：夜境页面沿用同一支细笔 */
+.stage ::-webkit-scrollbar-track { background: transparent; }
+.stage ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .16); border-color: transparent; }
+
+/* 夜境只保留功能型场景：不叠玻璃光晕，不用装饰性呼吸。 */
+.stage.st-map, .stage.st-graph, .stage.st-screen {
+  background: var(--night-bg);
+  color: var(--night-ink);
+}
+.stage.st-map .map-canvas,
+.stage.st-graph .kgt-canvas { background: var(--night-bg); }
+.stage .fx-card,
+.stage .el-card { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* 错题与自适应从 stage 转回纸境后，原有 st-* 组件继续复用，但全部落在纸面上。 */
+.paper-page .st-stat { color: var(--ink); }
+.paper-page .st-stat b { color: var(--ink); }
+.paper-page .st-stat span { color: var(--muted); }
+.paper-page .spot-tag,
+.paper-page .tier-card,
+.paper-page .mk-panel {
+  background: var(--paper-warm);
+  color: var(--ink);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 14px 28px -26px rgba(33, 31, 25, .7);
+}
+.paper-page .spot-tag.on,
+.paper-page .tier-card.on { border-color: var(--field-accent); }
+.paper-page .spot-arrow {
+  background: var(--paper-warm);
+  color: var(--ink);
+}
+.paper-page .spot-tag,
+.paper-page .tier-card,
+.paper-page .spot-arrow { transition: transform var(--dur-block) var(--ease-out), opacity var(--dur-micro) var(--ease-out); }
+.paper-page .sp-meter i { transition: none; }
+.paper-page .explain-box { animation-duration: 200ms; }
+
+/* 全局弹层不启用高成本背景模糊；内容与遮罩始终保持清晰边界。 */
+.el-overlay { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.el-dialog, .el-message-box { background: var(--paper-warm); color: var(--ink); }
+
+/* 触屏和窄屏关闭纯装饰，保留主题渐变与所有功能。 */
+@media (max-width: 900px), (pointer: coarse) {
+  .paper-page::after,
+  .articles-page::after,
+  .mistakes-page::after,
+  .adaptive-page::after,
+  .search-page::after { display: none; }
+  .fx-card, .ink-card, .stage .fx-card { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+/* ---------- 4. 减少动态效果：直接成形，不做位移与缩放 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .gath, .gath.gathered, .rv, .rv.rv-in {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .ink-btn:hover, .ink-btn:active,
+  .paper-tool:hover, .paper-tool:active,
+  .st-btn:hover, .st-btn:active,
+  .fx-card:hover, .ink-card:hover,
+  button.arc-tag:active, button.tier-card:active, button.spot-tag:active { transform: none; }
+  .dialog-fade-enter-from .el-dialog, .dialog-fade-leave-to .el-dialog { transform: none; }
+}

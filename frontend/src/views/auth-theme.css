@@ -1,0 +1,202 @@
+/* 登录 / 注册｜夜田册页：RiceScene 暗色米粒背景 + 居中玻璃表单卡片。 */
+
+.auth {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(64px, 9vh, 104px) clamp(16px, 4vw, 64px) clamp(52px, 7vh, 76px);
+  color: #f2eee2;
+  overflow-x: hidden;
+}
+
+.auth-back {
+  position: fixed;
+  top: 20px;
+  left: clamp(18px, 3.6vw, 46px);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 0 16px 0 12px;
+  background: rgba(14, 20, 26, .72);
+  border: 1px solid rgba(255, 214, 152, .28);
+  border-radius: 2px;
+  color: #f2eee2;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: transform var(--dur-hover) var(--ease-out), border-color var(--dur-hover), background var(--dur-hover);
+}
+.auth-back:hover { border-color: rgba(255, 214, 152, .6); background: rgba(255, 186, 96, .14); transform: translateY(-1px); }
+.back-arrow { color: #d0a55f; font-size: 14px; }
+.back-label { font-family: var(--serif); font-size: 12.5px; letter-spacing: .1em; }
+.auth-coord {
+  position: fixed;
+  top: 28px;
+  right: clamp(18px, 3.6vw, 46px);
+  z-index: 6;
+  color: rgba(238, 246, 251, .5);
+  font-size: 10px;
+  letter-spacing: .16em;
+}
+.auth-folio {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 6;
+  margin: 0;
+  padding: 0 18px 16px;
+  text-align: center;
+  color: rgba(238, 246, 251, .38);
+  font-size: 10px;
+  letter-spacing: .14em;
+  pointer-events: none;
+}
+
+/* 居中玻璃卡片：RiceScene 的 --auth-px/py 驱动轻微位移，指针一动跟着走 */
+.auth-panel {
+  position: relative;
+  z-index: 2;
+  width: min(460px, 100%);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(22px, 2.6vw, 30px);
+  border: 1px solid rgba(255, 214, 152, .18);
+  border-radius: 3px;
+  background: linear-gradient(168deg, rgba(18, 26, 34, .88), rgba(8, 14, 20, .92));
+  box-shadow: 0 40px 80px -50px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .05);
+  backdrop-filter: blur(14px);
+  overflow: hidden;
+  transform: translate3d(calc(var(--auth-px, 0) * 10px), calc(var(--auth-py, 0) * 8px), 0);
+}
+
+.panel-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 3px;
+  border: 1px solid rgba(255, 214, 152, .16);
+  border-radius: 3px;
+  background: rgba(6, 12, 18, .6);
+}
+.panel-tabs button {
+  min-height: 38px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: rgba(238, 246, 251, .6);
+  font-family: var(--serif);
+  font-size: 14px;
+  letter-spacing: .14em;
+  cursor: pointer;
+  transition: color var(--dur-fast), background var(--dur-fast);
+}
+.panel-tabs button.on {
+  color: #1c1510;
+  background: linear-gradient(180deg, #e9bd7a, #c99a52);
+}
+
+.panel-form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 10px 8px 0;
+  overflow-y: auto;
+}
+.panel-head { position: relative; }
+.panel-head .kicker { color: #d0a55f; font-size: 10px; letter-spacing: .26em; }
+.panel-head h1, .panel-head h2 {
+  margin: 6px 0 4px;
+  color: #fff6e6;
+  font-weight: 400;
+  font-size: clamp(26px, 2.8vw, 32px);
+  line-height: 1.15;
+  letter-spacing: .04em;
+}
+.panel-head .sub { margin: 0; color: rgba(238, 246, 251, .55); font-family: var(--serif); font-size: 13px; line-height: 1.7; }
+
+.frm { position: relative; margin-top: 12px; flex: 1; display: flex; flex-direction: column; }
+.field { display: block; margin-top: 11px; }
+.field-label { display: block; margin-bottom: 4px; color: rgba(238, 246, 251, .55); font-size: 11px; letter-spacing: .12em; }
+
+/* Element Plus 控件暗色化 */
+.auth .el-input__wrapper,
+.auth .el-select__wrapper {
+  min-height: 38px;
+  padding: 4px 10px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(255, 214, 152, .14);
+  box-shadow: none;
+}
+.auth .el-input__wrapper.is-focus,
+.auth .el-select__wrapper.is-focused {
+  border-color: #d0a55f;
+  background: rgba(255, 214, 152, .06);
+  box-shadow: 0 0 0 1px rgba(208, 165, 95, .25);
+}
+.auth .el-input__inner { color: #f2eee2; font-family: var(--serif); font-size: 15px; }
+.auth .el-input__inner::placeholder { color: rgba(238, 246, 251, .32); }
+.auth .el-select__selected-item { color: #f2eee2; }
+.auth .el-select__placeholder { color: rgba(238, 246, 251, .32); }
+.auth .el-radio-button__inner {
+  min-height: 34px;
+  background: rgba(255, 255, 255, .05);
+  border-color: rgba(255, 214, 152, .16) !important;
+  color: rgba(238, 246, 251, .6);
+}
+.auth .el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background: #d0a55f;
+  border-color: #d0a55f !important;
+  color: #1c1510;
+}
+
+.submit {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #e9bd7a, #c99a52);
+  color: #1c1510;
+  font-family: var(--serif);
+  font-size: 15px;
+  letter-spacing: .3em;
+  text-indent: .3em;
+  transition: transform var(--dur-hover) var(--ease-out), filter var(--dur-hover);
+}
+.submit:hover:not(.is-loading) { transform: translateY(-1px); filter: brightness(1.05); }
+.submit:active:not(.is-loading) { transform: scale(.985); }
+.panel-note { margin: 10px 0 0; color: rgba(238, 246, 251, .42); font-family: var(--serif); font-size: 12px; line-height: 1.65; }
+.panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(255, 214, 152, .18);
+  color: rgba(238, 246, 251, .5);
+  font-size: 12px;
+}
+.panel-foot a { color: #e9bd7a; border-bottom: 1px solid rgba(233, 189, 122, .4); }
+.panel-foot a:hover { color: #fff2da; }
+.panel-foot .mono { font-size: 10px; color: rgba(238, 246, 251, .38); }
+
+@media (max-width: 560px) {
+  .auth { align-items: flex-start; padding: 76px 12px 56px; }
+  .auth-coord { display: none; }
+  .auth-back { top: 12px; left: 12px; }
+  .auth-folio { font-size: 9px; padding-bottom: 12px; }
+  .auth-panel { max-height: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-back, .submit { transition: none; transform: none; }
+  .auth-panel { transform: none; }
+}

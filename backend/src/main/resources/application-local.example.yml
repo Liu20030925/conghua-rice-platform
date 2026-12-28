@@ -1,0 +1,19 @@
+# 本地密钥模板：把本文件复制为 backend/config/application-local.yml 后填入真实值
+# 注意：真实密钥文件统一放 backend/config/（jar 外、不进构建产物），已加入 .gitignore
+# 启动前提：工作目录必须是 backend/（application.yml 通过 optional:file:./config/ 加载）
+spring:
+  datasource:
+    password: <你的 MySQL 密码>
+  data:
+    redis:
+      password: <Redis 密码，没有就留空>
+jwt:
+  # HS256 要求至少 32 字节随机串，可用 openssl rand -base64 48 生成
+  secret: <至少 32 字节的随机密钥>
+llm:
+  base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+  api-key: <DashScope API Key>
+  chat-model: qwen3.8-flash
+  embedding-model: text-embedding-v4
+app:
+  internal-token: <检索服务与后端约定的内部令牌>

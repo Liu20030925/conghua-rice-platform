@@ -1,0 +1,21 @@
+# Docker 构建上下文瘦身（context = 项目根目录）
+frontend/node_modules
+frontend/node_modules/.vite
+backend/src
+backend/logs
+backend/*.log
+backend-run.log
+.workbuddy
+kb-data
+uploads
+deploy/mysql-init
+retrieval-service/faiss_index
+*.md
+database/*.sql
+nginx.conf
+seed-demo-data.sql
+
+# 本地密钥文件与部署状态：绝不进入镜像构建上下文
+backend/config
+deploy/.env
+deploy/*.log

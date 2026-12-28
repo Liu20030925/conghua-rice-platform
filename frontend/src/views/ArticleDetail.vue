@@ -1,0 +1,407 @@
+<template>
+  <div class="detail-page page-container" v-if="article">
+    <article class="main-card fx-card" v-gather="{ dir: 'up', fx: 'zoom', delay: 60 }">
+      <div class="cat-chip" v-if="article.categoryName">{{ article.categoryName }}</div>
+      <h1 class="title font-display">
+        {{ article.title }}
+        <el-tag v-if="article.aiLabel === 1" type="warning" effect="plain" round class="ai-tag">AI 生成</el-tag>
+      </h1>
+      <div class="meta">
+        <span class="meta-item">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+          {{ article.authorName }}
+        </span>
+        <span class="meta-item">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
+          阅读 {{ article.viewCount }}
+        </span>
+        <span class="meta-item">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+          {{ article.createTime?.replace('T', ' ').slice(0, 16) }}
+        </span>
+      </div>
+      <div class="cover" v-if="article.coverImage">
+        <el-image :src="article.coverImage" fit="cover" class="cover-img" />
+        <span class="cover-veil sig-curtain" aria-hidden="true"></span>
+      </div>
+      <!-- eslint-disable-next-line vue/no-v-html -- 正文已经 DOMPurify.sanitize 消毒（USE_PROFILES: html） -->
+      <div class="content" v-html="sanitizedContent"></div>
+      <div class="orn" aria-hidden="true">— ◆ —</div>
+
+      <!-- AI 划重点 -->
+      <div class="hl-card">
+        <div class="hl-head">
+          <span class="hl-title">AI 划重点</span>
+          <button class="hl-btn" :disabled="hlLoading" @click="loadHighlight">
+            {{ hl ? '重新生成' : '一键提炼' }}
+          </button>
+        </div>
+        <p v-if="!hl && !hlLoading" class="hl-hint">AI 提炼核心摘要与知识点，还能直接跳去追问</p>
+        <p v-else-if="hlLoading" class="hl-hint loading">AI 正在精读这篇文章…</p>
+        <div v-else-if="hl" class="hl-body">
+          <p class="hl-summary">{{ hl.summary }}</p>
+          <ul v-if="hl.points?.length" class="hl-points">
+            <li v-for="p in hl.points" :key="p">{{ p }}</li>
+          </ul>
+          <div v-if="hl.followups?.length" class="hl-follow">
+            <span class="hl-f-label">你可能还想问：</span>
+            <button v-for="f in hl.followups" :key="f" class="hl-f-chip"
+              @click="$router.push({ path: '/qa', query: { q: f } })">
+{{ f }}
+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="act-btn like" :class="{ active: article.liked === 1 }" @click="toggleLike">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v12" /><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" /></svg>
+          点赞 {{ article.likeCount }}
+        </button>
+        <button class="act-btn fav" :class="{ active: article.favorited === 1 }" @click="toggleFavorite">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>
+          收藏 {{ article.favoriteCount }}
+        </button>
+        <button class="act-btn share" @click="openShare">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><path d="m16 6-4-4-4 4" /><path d="M12 2v13" /></svg>
+          生成分享卡片
+        </button>
+      </div>
+    </article>
+
+    <section class="comment-card fx-card" v-gather="{ dir: 'left', fx: 'fly', delay: 100 }">
+      <h3 class="c-title font-display">评论</h3>
+      <el-input v-model="comment" type="textarea" :rows="3" placeholder="发表评论（需审核后显示）" />
+      <div class="c-submit">
+        <el-button type="primary" round @click="submitComment">提交评论</el-button>
+      </div>
+      <el-divider />
+      <transition-group name="c-pop" tag="div">
+        <div v-for="c in comments" :key="c.id" class="comment">
+          <el-avatar :size="32" class="c-avatar">{{ (c.nickname || '匿').slice(0, 1) }}</el-avatar>
+          <div class="c-body">
+            <div class="c-head">{{ c.nickname }} <span class="c-time">{{ c.createTime?.replace('T', ' ').slice(0, 16) }}</span></div>
+            <div class="c-content">{{ c.content }}</div>
+          </div>
+        </div>
+      </transition-group>
+      <el-empty v-if="comments.length === 0" description="还没有评论，来抢沙发" :image-size="70" />
+    </section>
+
+    <!-- 相关阅读（语义推荐） -->
+    <section v-if="related.length" class="related-card fx-card" v-gather="{ dir: 'right', fx: 'fly', delay: 160 }">
+      <h3 class="r-title font-display">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /><circle cx="12" cy="12" r="4" /></svg>
+        相关阅读
+        <span class="r-sub">基于语义相似度推荐</span>
+      </h3>
+      <div class="r-grid">
+        <router-link v-for="(r, i) in related" :key="r.id" :to="`/article/${r.id}`" class="r-item fx-card"
+          v-gather="{ dir: i % 2 ? 'right' : 'left', fx: 'fly', delay: 100 + i * 60 }">
+          <div class="r-cover">
+            <img v-if="r.coverImage" :src="r.coverImage" :alt="r.title" loading="lazy" />
+          </div>
+          <div class="r-body">
+            <h4>{{ r.title }}</h4>
+            <span class="r-meta">{{ r.categoryName }} · {{ r.viewCount || 0 }} 阅读</span>
+          </div>
+        </router-link>
+      </div>
+    </section>
+
+    <el-dialog append-to-body v-model="shareDialog" title="知识溯源分享卡片" width="420px">
+      <div ref="cardRef" class="share-card">
+        <div class="share-title">{{ shareData.title }}</div>
+        <div class="share-summary">{{ shareData.summary }}</div>
+        <div class="share-meta" v-if="shareData.sourceMeta">
+          <div v-for="(c, i) in shareData.sourceMeta.citations || []" :key="i">[{{ c.index }}] 《{{ c.title }}》（{{ c.sourceUnit }}）</div>
+        </div>
+        <div class="share-ai">AI 生成</div>
+        <div class="share-disclaimer">{{ shareData.disclaimer }}</div>
+      </div>
+      <div class="share-link">分享链接：{{ shareUrl }}</div>
+      <template #footer>
+        <el-button @click="downloadCard">下载 PNG</el-button>
+        <el-button @click="copyLink">复制链接</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus/es/components/message/index'
+import html2canvas from 'html2canvas'
+import DOMPurify from 'dompurify'
+import { articleDetail, articleLike, articleFavorite, commentList, commentCreate, shareCreate, shareSaveImage, relatedArticles, articleHighlight } from '../api'
+
+const route = useRoute()
+const article = ref(null)
+const comments = ref([])
+const comment = ref('')
+const shareDialog = ref(false)
+const shareData = ref({})
+const shareUrl = ref('')
+const cardRef = ref(null)
+const related = ref([])
+const hl = ref(null)
+const hlLoading = ref(false)
+
+const loadHighlight = async () => {
+  hlLoading.value = true
+  try {
+    hl.value = await articleHighlight(route.params.id)
+  } catch {
+    ElMessage.warning('AI 划重点暂时不可用')
+  } finally {
+    hlLoading.value = false
+  }
+}
+
+// XSS 防护：文章内容（含 AI 生成）经 DOMPurify 消毒后再渲染，剥掉 script/事件属性等
+const sanitizedContent = computed(() => {
+  if (!article.value?.content) return ''
+  return DOMPurify.sanitize(article.value.content, { USE_PROFILES: { html: true } })
+})
+
+const load = async () => {
+  article.value = await articleDetail(route.params.id)
+  comments.value = await commentList(route.params.id)
+  // 相关文章推荐（语义相似度），失败静默
+  relatedArticles(route.params.id, 4).then((d) => { related.value = d || [] }).catch(() => {})
+}
+
+const toggleLike = async () => { await articleLike(article.value.id); load() }
+const toggleFavorite = async () => { await articleFavorite(article.value.id); load() }
+
+const submitComment = async () => {
+  if (!comment.value.trim()) return ElMessage.warning('请输入评论内容')
+  await commentCreate(article.value.id, comment.value)
+  comment.value = ''
+  ElMessage.success('评论已提交，等待审核')
+}
+
+const openShare = async () => {
+  const data = await shareCreate({ cardType: 1, sourceId: article.value.id })
+  shareData.value = data
+  shareUrl.value = window.location.origin + '/share/' + data.shareToken
+  shareDialog.value = true
+}
+
+const downloadCard = async () => {
+  if (!cardRef.value) return
+  const canvas = await html2canvas(cardRef.value)
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+  if (!blob) return ElMessage.error('生成图片失败，请重试')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = 'share-card.png'
+  a.click()
+  URL.revokeObjectURL(a.href)
+  // 同步到服务端：访客打开分享链接时才能看到卡片图片
+  try {
+    const file = new File([blob], 'share-card.png', { type: 'image/png' })
+    await shareSaveImage(shareData.value.shareToken, file)
+    shareData.value.imageUrl = `/api/share/card/${shareData.value.shareToken}/image`
+    ElMessage.success('图片已保存，并同步到分享页')
+  } catch {
+    ElMessage.warning('图片已下载，但同步到分享页失败')
+  }
+}
+
+const copyLink = async () => {
+  await navigator.clipboard.writeText(shareUrl.value)
+  ElMessage.success('链接已复制')
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+/* 容器与页头统一走全局（style.css）；正文用稍窄的阅读宽度 */
+.detail-page { max-width: 960px !important; }
+
+.main-card {
+  border: 1px solid var(--line); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft);
+  padding: 22px 26px;
+  position: relative;
+  /* 顶部一道压边墨线 */
+  background-color: var(--paper);
+  background-image: linear-gradient(90deg, var(--ink) 40%, transparent);
+  background-size: 100% 2px;
+  background-position: top;
+  background-repeat: no-repeat;
+}
+.cat-chip {
+  display: inline-block; background: var(--green-soft); color: var(--green-deep);
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  font-family: var(--sans); font-size: 11.5px; font-weight: 600;
+  padding: 4px 12px; margin-bottom: 14px; letter-spacing: .14em;
+}
+.title {
+  font-family: var(--serif); font-weight: 900; letter-spacing: -.04em;
+  font-size: clamp(24px, 3vw, 32px); line-height: 1.35;
+  margin: 0 0 14px; color: var(--ink);
+}
+.ai-tag { margin-left: 10px; vertical-align: middle; }
+.meta {
+  display: flex; gap: 20px; flex-wrap: wrap;
+  font-family: var(--mono); font-size: 12px; letter-spacing: .05em; color: var(--muted);
+  padding-bottom: 16px; border-bottom: 2px solid var(--ink);
+}
+.meta-item { display: inline-flex; align-items: center; gap: 5px; }
+
+.cover { position: relative; margin: 14px 0; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.cover-veil { position: absolute; inset: 0; z-index: 2; background: var(--paper); pointer-events: none; }
+.cover-img { width: 100%; max-height: 300px; display: block; }
+.cover :deep(img) { transition: transform .6s var(--ease-out); }
+.cover:hover :deep(img) { transform: scale(1.03); }
+
+.content { line-height: 1.9; font-size: 15px; color: var(--ink); margin-top: 22px; }
+.content :deep(h2), .content :deep(h3) { font-family: var(--serif); font-weight: 900; letter-spacing: -.02em; color: var(--green-deep); }
+.content :deep(img) { max-width: 100%; border: 1.5px solid var(--line-strong); border-radius: var(--radius-sm); }
+.content :deep(blockquote) {
+  margin: 14px 0; padding: 10px 18px; border-left: 3px solid var(--cinnabar);
+  background: var(--paper-deep); border-radius: 0; color: var(--muted);
+}
+.orn { text-align: center; color: var(--gold-ink); margin: 26px 0 18px; font-family: var(--mono); font-size: 12px; letter-spacing: .2em; }
+
+/* ---- AI 划重点：纸底 + 墨线 + 等宽标签 ---- */
+.hl-card {
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft); padding: 16px 20px; margin-bottom: 22px;
+}
+.hl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hl-title { font-family: var(--sans); font-size: 12px; font-weight: 700; color: var(--gold-ink); letter-spacing: .18em; }
+.hl-btn {
+  border: 1px solid var(--line); background: var(--gold-soft); color: var(--gold-ink);
+  border-radius: var(--radius-sm); padding: 6px 14px; font-size: 12.5px; font-weight: 600;
+  cursor: pointer; font-family: var(--sans); box-shadow: var(--shadow-soft);
+  transition: transform var(--dur-fast), box-shadow var(--dur-fast), background var(--dur-fast), color var(--dur-fast);
+}
+.hl-btn:hover:not(:disabled) { background: var(--gold); color: var(--ink); transform: translate(-2px, -2px); box-shadow: var(--shadow-ink); }
+.hl-btn:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: 2px 2px 0 rgba(35, 40, 31, .9); }
+.hl-btn:disabled { opacity: .55; cursor: wait; }
+.hl-hint { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+.hl-hint.loading { animation: hl-blink 1.2s ease-in-out infinite; }
+@keyframes hl-blink { 50% { opacity: .45; } }
+.hl-body { animation: hl-bookmark .42s var(--ease-out); }
+@keyframes hl-bookmark { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.hl-summary { margin: 12px 0 0; font-size: 13.5px; color: var(--ink); line-height: 1.8; }
+.hl-points { margin: 10px 0 0; padding-left: 4px; list-style: none; }
+.hl-points li {
+  font-size: 13px; color: var(--ink); line-height: 1.7; padding-left: 20px; position: relative; margin-top: 6px;
+}
+.hl-points li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 6px; height: 6px; background: var(--gold); transform: rotate(-4deg); }
+.hl-follow { margin-top: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hl-f-label { font-family: var(--mono); font-size: 11.5px; letter-spacing: .06em; color: var(--muted); }
+.hl-f-chip {
+  border: 1px solid var(--line); background: var(--paper); color: var(--green-deep);
+  border-radius: var(--radius-sm); padding: 4px 12px; font-size: 12.5px; cursor: pointer; font-family: var(--sans);
+  box-shadow: var(--shadow-soft);
+  transition: transform var(--dur-fast), box-shadow var(--dur-fast), background var(--dur-fast), color var(--dur-fast);
+}
+.hl-f-chip:hover { background: var(--green); color: var(--paper); transform: translate(-2px, -2px); box-shadow: var(--shadow-ink); }
+
+.actions { display: flex; gap: 14px; justify-content: center; }
+.act-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 42px; padding: 0 20px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: var(--paper); color: var(--ink);
+  font-size: 13.5px; cursor: pointer; font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-soft);
+  transition: transform var(--dur-fast), box-shadow var(--dur-fast), background var(--dur-fast), color var(--dur-fast);
+}
+.act-btn:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); }
+.act-btn:active { transform: translateY(0); box-shadow: 0 1px 0 rgba(43, 41, 36, .2); }
+.act-btn.like:hover, .act-btn.like.active { border-color: var(--cinnabar-deep); color: var(--cinnabar-deep); background: var(--cinnabar-soft); }
+.act-btn.fav:hover, .act-btn.fav.active { border-color: var(--gold-ink); color: var(--gold-ink); background: var(--gold-soft); }
+.act-btn.share { background: var(--green); color: var(--paper); }
+.act-btn.share:hover { background: var(--green-deep); }
+.act-btn svg { transition: transform .25s var(--ease-out); }
+.act-btn:hover svg { transform: scale(1.15); }
+.act-btn.like.active svg, .act-btn.fav.active svg { animation: act-pop .42s var(--ease-out); }
+@keyframes act-pop { 0% { transform: scale(1); } 45% { transform: scale(1.45); } 100% { transform: scale(1); } }
+
+/* ---- 评论区：同样套用印刷语言 ---- */
+.comment-card {
+  margin-top: 20px; background: var(--paper);
+  border: 1px solid var(--line); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft); padding: 26px 32px;
+}
+.c-title {
+  font-family: var(--serif); font-weight: 900; letter-spacing: -.02em;
+  font-size: 20px; color: var(--ink); margin: 0 0 16px;
+  padding-bottom: 10px; border-bottom: 2px solid var(--ink);
+}
+.c-submit { margin-top: 10px; display: flex; justify-content: flex-end; }
+.comment { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.comment:last-child { border-bottom: none; }
+.c-avatar {
+  flex: none; background: var(--green); color: var(--paper);
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+}
+.c-body { flex: 1; min-width: 0; }
+.c-head { font-weight: 600; margin-bottom: 4px; }
+.c-time { color: var(--muted); font-weight: 400; font-family: var(--mono); font-size: 11px; letter-spacing: .05em; margin-left: 8px; }
+.c-content { color: var(--ink); font-size: 14px; line-height: 1.8; }
+
+/* ---- 相关阅读 ---- */
+.related-card {
+  margin-top: 20px; background: var(--paper);
+  border: 1px solid var(--line); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-soft); padding: 22px 28px;
+}
+.r-title {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--serif); font-weight: 900; letter-spacing: -.02em;
+  font-size: 19px; color: var(--ink); margin: 0 0 14px;
+}
+.r-title svg { color: var(--qing); }
+.r-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); font-weight: 400; letter-spacing: .1em; }
+.r-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.r-item {
+  display: flex; flex-direction: column; text-decoration: none;
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-soft);
+}
+.r-item:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); }
+.r-cover { height: 84px; overflow: hidden; background: var(--paper-deep); border-bottom: 1.5px solid var(--ink); }
+.r-cover img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .4s; }
+.r-item:hover .r-cover img { transform: scale(1.06); }
+.r-body { padding: 10px 12px 12px; }
+.r-body h4 {
+  margin: 0; font-size: 13.5px; color: var(--ink); line-height: 1.45; font-weight: 700;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.r-meta { font-family: var(--mono); font-size: 10.5px; letter-spacing: .05em; color: var(--qing); margin-top: 6px; display: block; }
+@media (max-width: 860px) { .r-grid { grid-template-columns: repeat(2, 1fr); } }
+
+.c-pop-enter-active { transition: opacity var(--dur-block) var(--ease-out), transform var(--dur-block) var(--ease-out); }
+.c-pop-enter-from { opacity: 0; transform: translateY(10px); }
+
+/* ---- 分享卡片（html2canvas 截图对象，保持实色与纸底） ---- */
+.share-card {
+  border: 1px solid var(--line); border-radius: var(--radius-md);
+  padding: 22px; background: var(--paper); box-shadow: var(--shadow-soft);
+}
+.share-title { font-family: var(--serif); font-weight: 900; letter-spacing: -.02em; font-size: 18px; color: var(--ink); }
+.share-summary { color: var(--muted); margin: 10px 0; }
+.share-meta { font-family: var(--mono); color: var(--gold-ink); font-size: 12px; letter-spacing: .04em; }
+.share-ai {
+  display: inline-block; margin: 10px 0; padding: 2px 8px;
+  background: var(--gold-soft); color: var(--gold-ink);
+  border: 1px solid var(--gold-ink); border-radius: var(--radius-sm);
+  font-family: var(--mono); font-size: 11px; letter-spacing: .1em;
+}
+.share-disclaimer { color: var(--muted); font-size: 12px; }
+.share-link { margin-top: 12px; word-break: break-all; font-family: var(--mono); font-size: 12px; color: var(--green-deep); }
+
+@media (max-width: 640px) {
+  .main-card { padding: 24px 20px; }
+  .actions { flex-wrap: wrap; }
+}
+</style>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>从化香米 · 知识科普平台</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <!-- PWA：离线可读、可添加到桌面 -->
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#1b1a15" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="从化香米" />
+  <!-- 字体异步加载：Google Fonts 在国内可能超时，不能让它阻塞首屏渲染 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" media="print" onload="this.media='all'"
+        href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;900&family=Share+Tech+Mono&display=swap">
+  <noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;900&family=Share+Tech+Mono&display=swap">
+  </noscript>
+  <!--
+    高德 JSAPI 不再全局加载：只有进入地图页时才由 Map.vue 按需注入脚本。
+    原先在这里注入会让每个页面都下载/解析这份 ~600KB 脚本，与首屏和入场动画抢主线程。
+    Key 与安全密钥仍由 frontend/.env 注入（VITE_AMAP_KEY / VITE_AMAP_JSCODE）。
+  -->
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

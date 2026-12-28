@@ -1,0 +1,76 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: conghua-rice-backend
+  # 本地真实密钥统一放 backend/config/application-local.yml（jar 外、不进构建产物）。
+  # 两个导入均为 optional：本地开发走 file:./config（工作目录=backend）；classpath 仅兜底旧布局，密钥文件已从 resources 移除
+  config:
+    import: optional:file:./config/application-local.yml,optional:classpath:application-local.yml
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/conghua_rice?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    # 真实密码放 application-local.yml（已 gitignore）或环境变量 DB_PASSWORD
+    password: ${DB_PASSWORD:}
+    # 连接池显式配置：默认 10 连接且无超时/泄漏检测，LLM 慢调用时容易耗尽
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 3000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      leak-detection-threshold: 20000
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password: ${REDIS_PASSWORD:}
+      timeout: 3s
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    # 生产不要用 StdOutImpl：它会把每条 SQL 与结果行（含密码哈希）打进日志。
+    # 需要排查 SQL 时临时改为 org.apache.ibatis.logging.stdout.StdOutImpl。
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    db-config:
+      id-type: auto
+
+jwt:
+  # 生产/本地真实密钥一律放 application-local.yml（已 gitignore）或环境变量，不写死在此
+  secret: ${JWT_SECRET:}
+  expiration: 7200000
+
+llm:
+  provider: ${LLM_PROVIDER:qwen}
+  # 真实 API Key 放 application-local.yml 或环境变量 LLM_API_KEY
+  base-url: ${LLM_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+  api-key: ${LLM_API_KEY:}
+  chat-model: ${LLM_CHAT_MODEL:qwen3.8-flash}
+  embedding-model: ${LLM_EMBEDDING_MODEL:text-embedding-v4}
+
+retrieval:
+  base-url: ${RETRIEVAL_BASE_URL:http://127.0.0.1:5000}
+  timeout: 5000
+  top-k: 5
+
+app:
+  upload-dir: ./uploads
+  upload-max-size: 5MB
+  upload-allow-types: jpg,png,webp
+  internal-token: ${INTERNAL_TOKEN:}
+  embedding-dim: 1024
+  share-card-dir: ./uploads/share
+  # 只有经可信反代（nginx）时才置 true，否则限流身份可被 X-Forwarded-For 伪造
+  trust-forwarded-for: ${TRUST_FORWARDED_FOR:false}
+  # 向量库删除失败的补偿重试：首次延迟 60s，之后每 120s 扫一次队列
+  vector-retry:
+    initial-delay: 60000
+    interval: 120000

@@ -1,0 +1,325 @@
+<template>
+  <div class="page-container mistakes-page paper-page" v-fit>
+    <ChapterRail no="03" title="订正" />
+
+    <PageBar kicker="MISTAKE BOOK · 错题本" title="错题本" mark="错"
+      v-gather="{ dir: 'down', fx: 'fly' }">
+      <template #desc>答错的题自动归档 · AI 讲透错因 · 订正后自动移出</template>
+      <template #tools>
+        <template v-if="total > 0">
+          <button class="st-btn" @click="moreOpen = true">错情统计 ▸</button>
+          <button class="mk-btn" @click="$router.push('/adaptive')">AI 自适应重练 →</button>
+          <button class="mk-btn ghost" @click="$router.push('/qa')">问稻香 AI →</button>
+        </template>
+      </template>
+    </PageBar>
+
+    <template v-if="!loading && total > 0">
+      <!-- 聚光签牌：按知识点排成一排，当前那张站在光下放大，两侧依次缩小退后 -->
+      <div class="st-stats mk-stats" v-gather="{ dir: 'up', fx: 'fly' }">
+        <div class="st-stat"><b class="font-display">{{ total }}</b><span>待订正的错题</span></div>
+        <div class="st-stat"><b class="font-display">{{ groups.length }}</b><span>涉及知识点</span></div>
+        <div class="st-stat"><b class="font-display">{{ groups[0]?.tag || '—' }}</b><span>错得最多的知识点</span></div>
+      </div>
+
+      <div class="spot-stage" role="tablist" aria-label="按知识点选择错题" v-gather="{ dir: 'up', fx: 'fly', delay: 80 }">
+        <span class="spot-beam" aria-hidden="true"></span>
+        <button v-for="(g, i) in groups" :key="g.tag" type="button" role="tab" class="spot-tag"
+          :class="{ on: i === cur, edge: slot(i).off > 2 }" :style="slot(i).style" :aria-selected="i === cur" :tabindex="i === cur ? 0 : -1"
+          :disabled="slot(i).off > 2" @click="cur = i" @keydown.left.prevent="prev" @keydown.right.prevent="next">
+          <span class="sp-no mono">{{ String(i + 1).padStart(2, '0') }}</span>
+          <b class="sp-name">{{ g.tag }}</b>
+          <span class="sp-count mono">{{ g.count }} 题</span>
+          <span class="sp-meter" aria-hidden="true"><i :style="{ width: Math.round(g.count / total * 100) + '%' }"></i></span>
+        </button>
+        <button type="button" class="spot-arrow left" aria-label="上一个知识点" :disabled="groups.length < 2" @click="prev">←</button>
+        <button type="button" class="spot-arrow right" aria-label="下一个知识点" :disabled="groups.length < 2" @click="next">→</button>
+        <span class="spot-pager mono">{{ cur + 1 }} / {{ groups.length }}</span>
+      </div>
+
+      <!-- 当前知识点的错题：卡内滚动，页脚始终留在屏内 -->
+      <section class="mk-panel fx-card" aria-live="polite" v-gather="{ dir: 'up', fx: 'fly', delay: 140 }">
+        <header class="mg-head">
+          <span class="mg-tag">{{ current.tag }}</span>
+          <span class="mg-count">{{ current.count }} 题</span>
+          <span class="mg-note">在闯关或自适应里答对同一题，它会自动移出错题本</span>
+        </header>
+        <div class="mk-scroll" data-fit-cap="270">
+          <div v-for="m in current.items" :key="m.questionId" class="mk-item">
+            <div class="mk-stem">{{ m.stem }}</div>
+            <div class="mk-answers">
+              <span class="ans wrong">你的答案：{{ m.userAnswer || '未记录' }}</span>
+              <span class="ans right">正确答案：{{ m.correctAnswer }}</span>
+              <span class="mk-time">{{ m.time }}</span>
+            </div>
+            <p v-if="m.analysis" class="mk-analysis">{{ m.analysis }}</p>
+            <div class="mk-foot">
+              <button class="ai-exp-btn" :class="{ open: opened[m.questionId] }" @click="toggleExplain(m)">
+                {{ opened[m.questionId] ? '收起 AI 讲解' : 'AI 讲解错因' }}
+                <span class="exp-arrow" aria-hidden="true">{{ opened[m.questionId] ? '▲' : '▼' }}</span>
+              </button>
+            </div>
+            <div v-if="opened[m.questionId]" class="explain-box">
+              <span class="exp-tag" v-if="explains[m.questionId]?.fromAi">AI 讲解</span>
+              <p v-if="explains[m.questionId]">{{ explains[m.questionId].explanation }}</p>
+              <span v-else class="exp-loading">AI 正在分析你的错因…</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </template>
+
+    <el-empty v-else-if="!loading" description="暂无错题，太棒了！去答题闯关检验一下吧" :image-size="110">
+      <el-button type="primary" round @click="$router.push('/quiz')">去答题闯关</el-button>
+    </el-empty>
+
+    <!-- 覆盖式侧栏：按知识点错情统计（ECharts 横向柱）+ 练习入口 -->
+    <StageDrawer v-model="moreOpen" title="错情统计" kicker="ERROR ANALYSIS · 错情" theme="paper-drawer" handle="错情统计">
+      <section class="sd-sec">
+        <p class="sd-sec-t">按知识点分布 <b>共 {{ total }} 题</b></p>
+        <EChart v-if="groups.length" :option="tagOption" :height="Math.max(120, groups.length * 34 + 30) + 'px'" />
+        <p v-else class="sd-note">还没有错题记录。</p>
+      </section>
+      <section class="sd-sec">
+        <p class="sd-sec-t">按知识点浏览 <b>点击展开讲解</b></p>
+        <button v-for="(g, i) in groups" :key="g.tag" type="button" class="sd-row" @click="moreOpen = false; focusGroup(g.tag)">
+          <b>{{ String(i + 1).padStart(2, '0') }}</b><span>{{ g.tag }}</span><em>{{ g.count }} 题</em>
+        </button>
+      </section>
+      <section class="sd-sec">
+        <p class="sd-sec-t">怎么用错题本</p>
+        <p class="sd-note">每道错题点「AI 讲解错因」会生成针对你这次作答的讲解；在答题闯关或自适应出题里答对同一题后，它会自动从错题本移出。建议先看错得最多的知识点，用「AI 自适应重练」针对性补一轮。</p>
+      </section>
+      <section class="sd-sec">
+        <button class="st-btn gold" @click="$router.push('/adaptive')">AI 自适应重练 →</button>
+        <button class="st-btn" @click="$router.push('/qa')">问稻香 AI →</button>
+      </section>
+    </StageDrawer>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { mistakeList, mistakeExplain } from '../api'
+import ChapterRail from '../components/ChapterRail.vue'
+import PageBar from '../components/PageBar.vue'
+import StageDrawer from '../components/StageDrawer.vue'
+import EChart from '../components/EChart.vue'
+
+const moreOpen = ref(false)
+/* 侧栏：按知识点错情（横向柱，数据就是分组结果） */
+const tagOption = computed(() => ({
+  backgroundColor: 'transparent',
+  tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: '#fdfaf1', borderColor: '#a6331f', textStyle: { color: '#211f19', fontSize: 12 } },
+  grid: { left: 8, right: 36, top: 4, bottom: 4, containLabel: true },
+  xAxis: { type: 'value', minInterval: 1, show: false, max: (v) => Math.max(v.max + 0, 1) },
+  yAxis: {
+    type: 'category', inverse: true, data: groups.value.map((g) => g.tag),
+    axisLine: { show: false }, axisTick: { show: false },
+    axisLabel: { color: '#443e30', fontSize: 11, width: 120, overflow: 'truncate', formatter: (v) => v.length > 9 ? v.slice(0, 9) + '…' : v }
+  },
+  series: [{
+    type: 'bar', barWidth: 10, data: groups.value.map((g) => g.count),
+    label: { show: true, position: 'right', color: '#8f6a2c', fontSize: 11, formatter: '{c} 题' },
+    itemStyle: { borderRadius: 2, color: { type: 'linear', x: 0, y: 0, x2: 1, y2: 0, colorStops: [{ offset: 0, color: '#702315' }, { offset: 1, color: '#a6331f' }] } },
+    emphasis: { itemStyle: { color: '#8f6a2c' } }
+  }],
+  animationDuration: 260, animationEasing: 'cubicOut'
+}))
+const groups = ref([])
+const loading = ref(true)
+const opened = reactive({})
+const explains = reactive({})
+const total = computed(() => groups.value.reduce((s, g) => s + g.count, 0))
+
+/* 聚光签牌轮播：cur 是站在光下的那张；其余按与它的距离排开 */
+const cur = ref(0)
+const current = computed(() => groups.value[cur.value] || { tag: '', count: 0, items: [] })
+const prev = () => { if (groups.value.length) cur.value = (cur.value - 1 + groups.value.length) % groups.value.length }
+const next = () => { if (groups.value.length) cur.value = (cur.value + 1) % groups.value.length }
+/* 第 i 张：off = 离光心的张数（0 就是在光下），style 直接写内联位移与缩放 */
+const slot = (i) => {
+  const sign = i - cur.value
+  const off = Math.abs(sign)
+  return {
+    off,
+    style: {
+      transform: `translate(-50%, -50%) translate(${sign * 172}px, ${off * 12}px) scale(${Math.max(0.62, 1 - off * 0.12)})`,
+      opacity: off > 2 ? 0 : 1 - off * 0.26,
+      zIndex: 20 - off
+    }
+  }
+}
+watch(groups, () => { cur.value = 0 })
+
+/* 从侧栏点某知识点：把它转到光下，并顺手展开第一题的讲解 */
+const focusGroup = (tag) => {
+  const i = groups.value.findIndex((g) => g.tag === tag)
+  if (i < 0) return
+  cur.value = i
+  const first = groups.value[i]?.items?.[0]
+  if (first && !opened[first.questionId]) toggleExplain(first)
+}
+
+const toggleExplain = async (m) => {
+  const id = m.questionId
+  opened[id] = !opened[id]
+  if (opened[id] && !explains[id]) {
+    explains[id] = null
+    try {
+      explains[id] = await mistakeExplain(id)
+    } catch {
+      explains[id] = { explanation: 'AI 讲解暂时不可用，可先看解析或到问答页追问。', fromAi: false }
+    }
+  }
+}
+
+onMounted(async () => {
+  try {
+    groups.value = await mistakeList()
+  } finally {
+    loading.value = false
+  }
+})
+</script>
+
+<style scoped>
+/* ============ 错题本：聚光签牌轮播 + 当前知识点的错题卡 ============ */
+/* 一屏：签牌一排 + 一张错题卡；卡内滚动，页脚始终在屏内。矮屏由 v-fit 整体等比缩小 */
+.mk-stats { flex: none; margin: 2px 0 6px; }
+.spot-stage { position: relative; flex: none; display: flex; align-items: center; justify-content: center; height: 176px; margin: 0 auto 8px; max-width: 980px; }
+/* 顶上打下来的一束光 + 脚下一条台面线 */
+.spot-beam { position: absolute; inset: -10px 0 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 22% 100% at 50% 0, rgba(255, 208, 160, .26), transparent 72%),
+    radial-gradient(ellipse 46% 60% at 50% 100%, rgba(255, 159, 138, .12), transparent 70%); }
+.spot-stage::after { content: ""; position: absolute; left: 8%; right: 8%; bottom: 10px; height: 1px; background: linear-gradient(90deg, transparent, var(--st-line-2), transparent); }
+.spot-tag {
+  position: absolute; left: 50%; top: 50%;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  width: 168px; height: 104px; padding: 12px 14px 12px;
+  border: 1px solid var(--st-line); border-radius: 4px; text-align: left; cursor: pointer;
+  background:
+    linear-gradient(165deg, rgba(255, 255, 255, .07), transparent 46%),
+    var(--st-card);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 30px 50px -34px rgba(0, 0, 0, 1);
+  transition: transform .2s var(--ease-out), opacity .2s ease, border-color .18s ease, box-shadow .2s ease;
+}
+.spot-tag.on { border-color: var(--st-a); box-shadow: 0 1px 0 rgba(255, 255, 255, .08) inset, 0 0 0 1px rgba(255, 159, 138, .25), 0 34px 56px -30px rgba(0, 0, 0, 1); }
+.spot-tag.edge { pointer-events: none; }
+.spot-tag:focus-visible { outline: 2px solid var(--st-a); outline-offset: 4px; }
+.sp-no { color: var(--st-mut); font-size: 9px; letter-spacing: .24em; }
+.spot-tag.on .sp-no { color: var(--st-a); }
+.sp-name { max-width: 100%; color: var(--st-ink); font-family: var(--display); font-size: 17px; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-count { margin-left: auto; color: var(--st-b); font-size: 10px; }
+.sp-meter { align-self: stretch; height: 2px; margin-top: 4px; background: var(--st-line); }
+.sp-meter i { display: block; height: 100%; background: var(--st-a); }
+.spot-arrow {
+  position: absolute; top: 50%; z-index: 30; display: grid; place-items: center;
+  width: 36px; height: 36px; margin-top: -18px;
+  border: 1px solid var(--st-line-2); border-radius: 50%; background: rgba(9, 18, 28, .7); color: var(--st-ink-2);
+  font-family: var(--mono); font-size: 14px; cursor: pointer;
+  transition: border-color var(--dur-fast), color var(--dur-fast), transform var(--dur-fast);
+}
+.spot-arrow.left { left: calc(50% - 300px); }
+.spot-arrow.right { right: calc(50% - 300px); }
+.spot-arrow:hover:not(:disabled) { border-color: var(--st-a); color: var(--st-ink); transform: scale(1.06); }
+.spot-arrow:disabled { opacity: .3; cursor: not-allowed; }
+.spot-pager { position: absolute; right: 0; bottom: 6px; color: var(--st-mut); font-size: 10px; letter-spacing: .16em; }
+
+/* 当前知识点的错题卡 */
+.mk-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px 20px 6px; border: 1px solid var(--st-line); border-radius: 4px;
+  background: var(--st-card); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.mk-scroll { flex: 1; min-height: 0; overflow-y: auto; margin-right: -10px; padding-right: 10px; scrollbar-width: thin; }
+.mg-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.mg-tag { font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--st-b); background: rgba(255, 208, 160, .08); border: 1px solid var(--st-line-2); border-radius: 2px; padding: 3px 14px; }
+.mg-count { font-family: var(--mono); font-size: 11px; color: var(--st-b); border: 1px solid var(--st-line); border-radius: 2px; padding: 3px 10px; }
+.mg-note { margin-left: auto; color: var(--st-mut); font-family: var(--serif); font-size: 11.5px; }
+
+.mk-stats .st-stat b { font-size: 22px; }
+
+.mk-btn {
+  border: 1.5px solid var(--ink); background: var(--paper); color: var(--ink);
+  border-radius: var(--radius-sm); padding: 7px 16px; font-size: 13px; font-weight: 500;
+  cursor: pointer; font-family: var(--sans); box-shadow: var(--shadow-soft);
+  transition: transform var(--dur-fast), box-shadow var(--dur-fast), background var(--dur-fast);
+}
+.mk-btn:hover { background: var(--green-soft); border-color: var(--green); }
+.mk-btn:active { transform: translateY(1px); }
+.mk-btn.ghost { border-color: var(--line-strong); background: transparent; box-shadow: none; }
+.mk-btn.ghost:hover { border-color: var(--green); background: var(--green-soft); }
+.mk-seal {
+  position: relative; z-index: 1;
+  flex: none; width: 60px; height: 60px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--paper);
+  border: 1.5px solid var(--cinnabar); border-radius: var(--radius-md); color: var(--cinnabar);
+  font-size: 30px; transform: rotate(-4deg);
+  box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3.5px var(--cinnabar);
+}
+
+/* 分组列表 */
+.mk-group {
+  background: var(--paper); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-soft);
+  padding: 16px 18px;
+}
+.mg-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.mg-tag {
+  font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: .06em;
+  color: var(--green-deep); background: var(--green-soft);
+  border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 3px 14px;
+}
+.mg-count { font-family: var(--mono); font-size: 11px; color: var(--gold-ink); background: var(--gold-soft); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 3px 10px; }
+
+.mk-item { border-top: 1px dashed var(--line-strong); padding: 14px 2px; }
+.mk-group .mk-item:first-of-type { border-top: none; }
+.mk-stem { font-size: 14.5px; color: var(--ink); line-height: 1.6; font-weight: 600; }
+.mk-answers { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+.ans { font-family: var(--mono); font-size: 12px; border-radius: var(--radius-sm); padding: 3px 10px; border: 1px solid var(--line); }
+.ans.wrong { background: var(--cinnabar-soft); color: var(--cinnabar-deep); text-decoration: line-through; text-decoration-color: rgba(194, 59, 34, .6); }
+.ans.right { background: var(--green-soft); color: var(--green-deep); }
+.mk-time { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-left: auto; }
+.mk-analysis { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+.mk-foot { margin-top: 10px; }
+.ai-exp-btn {
+  background: none; border: none; cursor: pointer; padding: 2px 0;
+  font-size: 13px; color: var(--green-deep); font-family: var(--sans); font-weight: 600; letter-spacing: .04em;
+  display: inline-flex; align-items: center; gap: 6px;
+  border-bottom: 1px solid var(--green);
+  transition: color var(--dur-fast), border-color var(--dur-fast);
+}
+.ai-exp-btn:hover { color: var(--green); border-color: var(--green); }
+.exp-arrow { font-size: 10px; }
+
+/* AI 讲解：纸底 + 朱红竖线 + 等宽标签 */
+.explain-box {
+  margin-top: 10px; background: var(--paper);
+  border: 1px solid var(--line); border-left: 3px solid var(--gold);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-soft); padding: 12px 14px;
+  animation: exp-in .24s var(--ease-out);
+}
+@keyframes exp-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.exp-tag {
+  display: inline-block; font-family: var(--sans); font-size: 10px; font-weight: 700;
+  letter-spacing: .18em; color: var(--qing-deep);
+  border: 1px solid var(--qing); border-radius: var(--radius-sm);
+  padding: 1px 8px; margin-bottom: 6px;
+}
+.explain-box p { margin: 0; font-size: 13px; color: var(--ink); line-height: 1.8; white-space: pre-wrap; }
+.exp-loading { font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: .1em; }
+
+.el-button.is-round { border-radius: var(--radius-sm); }
+
+@media (max-width: 900px) {
+  .spot-stage { height: 150px; }
+  .spot-tag { width: 142px; height: 96px; }
+  .spot-arrow.left { left: 0; }
+  .spot-arrow.right { right: 0; }
+  .mg-note { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spot-tag, .spot-arrow, .sp-meter i { transition: none; }
+}
+</style>

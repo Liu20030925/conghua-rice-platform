@@ -1,0 +1,20 @@
+{
+  "name": "从化香米 · 知识科普平台",
+  "short_name": "从化香米",
+  "description": "从化香米的知识科普与学习平台：稻作档案、AI 问答、答题闯关。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4efe2",
+  "theme_color": "#1b1a15",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
