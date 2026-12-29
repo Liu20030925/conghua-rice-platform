@@ -5,6 +5,8 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import echarts from '../utils/echarts'
+/* 词云扩展随 EChart 一起异步加载，避免静态 import 把 echarts 拉进页面主包（原在 PersonalLearningDrawer） */
+import 'echarts-wordcloud'
 
 const props = defineProps({
   option: { type: Object, required: true },

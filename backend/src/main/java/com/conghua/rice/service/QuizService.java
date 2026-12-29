@@ -26,7 +26,9 @@ import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Slf4j
@@ -69,8 +71,20 @@ public class QuizService {
         int correctCount = 0;
         List<QuizResult.Item> items = new ArrayList<>();
 
+        // 批量取题：一次 IN 查询替代逐题 selectById（N+1）
+        Map<Long, Question> questionMap = new HashMap<>();
+        List<Long> questionIds = answers.stream().filter(java.util.Objects::nonNull).map(QuizSubmitRequest.Answer::getQuestionId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        if (!questionIds.isEmpty()) {
+            for (Question q : questionMapper.selectByIds(questionIds)) {
+                questionMap.put(q.getId(), q);
+            }
+        }
         for (QuizSubmitRequest.Answer a : answers) {
-            Question q = questionMapper.selectById(a.getQuestionId());
+            if (a == null) {
+                continue;
+            }
+            Question q = a.getQuestionId() == null ? null : questionMap.get(a.getQuestionId());
             if (q == null) {
                 continue;
             }
@@ -122,9 +136,29 @@ public class QuizService {
         }
         List<RankItem> result = new ArrayList<>();
         if (tuples != null) {
+            // 批量取用户：一次 IN 查询替代逐名 selectById（最多 50 次）
+            Map<Long, User> userMap = new HashMap<>();
+            List<Long> rankIds = new ArrayList<>();
             for (ZSetOperations.TypedTuple<String> t : tuples) {
-                Long userId = Long.valueOf(t.getValue());
-                User u = userMapper.selectById(userId);
+                try {
+                    rankIds.add(Long.valueOf(t.getValue()));
+                } catch (NumberFormatException ignored) {
+                    // 排行榜里混入非数字成员时跳过，不让整榜 500
+                }
+            }
+            if (!rankIds.isEmpty()) {
+                for (User u : userMapper.selectBatchIds(rankIds)) {
+                    userMap.put(u.getId(), u);
+                }
+            }
+            for (ZSetOperations.TypedTuple<String> t : tuples) {
+                Long userId;
+                try {
+                    userId = Long.valueOf(t.getValue());
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+                User u = userMap.get(userId);
                 // 管理员不参与答题排行
                 if (u == null || (u.getUserType() != null && u.getUserType() == 1)) {
                     continue;
@@ -140,9 +174,20 @@ public class QuizService {
     }
 
     private void rebuildRank() {
-        List<UserPoints> all = userPointsMapper.selectList(null);
+        List<UserPoints> all = userPointsMapper.selectList(new LambdaQueryWrapper<UserPoints>()
+                .select(UserPoints::getUserId, UserPoints::getTotalPoints));
+        // 批量取用户类型：一次 IN 查询替代逐行 selectById
+        Map<Long, User> userMap = new HashMap<>();
+        List<Long> ids = all.stream().map(UserPoints::getUserId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        if (!ids.isEmpty()) {
+            for (User u : userMapper.selectList(new LambdaQueryWrapper<User>()
+                    .select(User::getId, User::getUserType).in(User::getId, ids))) {
+                userMap.put(u.getId(), u);
+            }
+        }
         for (UserPoints up : all) {
-            User u = userMapper.selectById(up.getUserId());
+            User u = up.getUserId() == null ? null : userMap.get(up.getUserId());
             // 管理员不进入排行榜
             if (u == null || (u.getUserType() != null && u.getUserType() == 1)) {
                 continue;
@@ -176,6 +221,9 @@ public class QuizService {
     }
 
     private List<String> parseOptions(String options) {
+        if (options == null || options.isBlank()) {
+            return List.of();
+        }
         try {
             return objectMapper.readValue(options, new TypeReference<List<String>>() {
             });

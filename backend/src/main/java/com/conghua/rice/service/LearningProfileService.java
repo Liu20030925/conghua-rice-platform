@@ -2,7 +2,6 @@ package com.conghua.rice.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.conghua.rice.client.LlmClient;
-import com.conghua.rice.common.BusinessException;
 import com.conghua.rice.common.RedisKeys;
 import com.conghua.rice.dto.LearningProfileVO;
 import com.conghua.rice.entity.KbChunk;
@@ -47,6 +46,7 @@ public class LearningProfileService {
 
     public LearningProfileVO profile(Long userId) {
         List<QuizRecord> records = quizRecordMapper.selectList(new LambdaQueryWrapper<QuizRecord>()
+                .select(QuizRecord::getQuestionId, QuizRecord::getIsCorrect)
                 .eq(QuizRecord::getUserId, userId)
                 .orderByDesc(QuizRecord::getCreateTime));
 
@@ -66,7 +66,8 @@ public class LearningProfileService {
         if (!records.isEmpty()) {
             List<Long> questionIds = records.stream().map(QuizRecord::getQuestionId).distinct().toList();
             Map<Long, Question> questionMap = new LinkedHashMap<>();
-            for (Question q : questionMapper.selectByIds(questionIds)) {
+            for (Question q : questionMapper.selectList(new LambdaQueryWrapper<Question>()
+                    .select(Question::getId, Question::getKnowledgeTag).in(Question::getId, questionIds))) {
                 questionMap.put(q.getId(), q);
             }
             Map<String, long[]> tagAgg = new LinkedHashMap<>();

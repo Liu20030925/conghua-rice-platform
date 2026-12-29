@@ -179,7 +179,7 @@ import ChapterRail from '../components/ChapterRail.vue'
 import PageBar from '../components/PageBar.vue'
 import SceneBackdrop from '../components/SceneBackdrop.vue'
 import StageDrawer from '../components/StageDrawer.vue'
-import farmerImg from '../assets/farmer.png'
+import farmerImg from '../assets/farmer.webp'
 
 const moreOpen = ref(false)
 
@@ -436,7 +436,6 @@ onMounted(() => {
 }
 .msg.user .avatar-col::before { display: none; }
 .ai-avatar.farmer { border: 2px solid var(--paper-warm); background: var(--green-soft); box-shadow: 0 0 0 1px var(--line-strong); transform-origin: 50% 90%; }
-@keyframes farmer-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
 .ai-avatar.nodding { animation: farmer-nod 1.1s ease-in-out infinite; }
 @keyframes farmer-nod { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(4deg) translateY(1px); } 60% { transform: rotate(-2deg); } }
 .tool-ring { position: absolute; left: 50%; top: -24px; width: 20px; height: 20px; margin-left: -10px; color: var(--gold-ink); pointer-events: none; }
@@ -560,4 +559,42 @@ onMounted(() => {
   .ai-avatar.farmer, .ai-avatar.nodding, .tool-icon, .dot, .q-chip.pulled, .mic-wave i { animation: none; }
   .msg-pop-enter-active { transition: none; }
 }
+
+/* ===== 茶席对谈（重设计追加）：笺纸气泡 · 脚注签来源 · 案头输入 ===== */
+.qa-card{border:1px solid var(--line-strong);box-shadow:var(--shadow-hover),inset 0 0 0 6px var(--paper),inset 0 0 0 7px var(--line)}
+.quick-row{background:linear-gradient(180deg,rgba(143,106,44,.1),rgba(250,246,234,.4));border-bottom:1px dashed var(--line-strong)}
+.qr-label{color:var(--gold-ink);font-size:11px;font-weight:600}
+.q-chip{min-height:44px;font-size:12.5px}
+.q-chip:focus-visible,.cite-chip:focus-visible,.fu-chip:focus-visible,.mic-btn:focus-visible{outline:2px solid var(--cinnabar);outline-offset:2px}
+.msg.assistant .bubble{outline:1px solid rgba(61,81,56,.28);outline-offset:-6px;padding:16px 20px}
+.msg.user .bubble{outline:1px solid rgba(250,246,234,.35);outline-offset:-6px;padding:14px 18px}
+.cancelled-bubble{opacity:1;color:var(--ink-3)}
+.citations{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line-strong)}
+.cite-label{color:var(--gold-ink);font-size:11px;font-weight:600}
+.cite-chip{min-height:44px;padding:4px 12px;background:var(--gold-soft);border-color:rgba(85,64,26,.55);color:var(--ink-2);font-size:12px;box-shadow:0 2px 0 rgba(85,64,26,.25)}
+.cite-chip:nth-child(odd){transform:rotate(-.6deg)}
+.cite-chip:nth-child(even){transform:rotate(.6deg)}
+.cite-chip:hover{transform:translateY(-2px) rotate(0)}
+.cite-no{background:var(--cinnabar-deep);padding:1px 5px}
+.qa-footer{color:var(--ink-3)}
+.disclaimer{font-size:11px;color:var(--ink-3)}
+.qa-footer :deep(.el-tag){--el-tag-bg-color:var(--gold-soft);--el-tag-border-color:var(--gold-ink);--el-tag-text-color:var(--gold-ink);font-weight:600}
+.feedback :deep(.el-button){min-height:44px;padding:0 10px;color:var(--green-deep);font-size:12px}
+.fu-label{color:var(--ink-3);font-size:11.5px}
+.fu-chip{min-height:44px;padding:4px 14px;color:var(--green-ink);font-size:12px;background:rgba(250,246,234,.75)}
+.typing-bubble{animation:tea-breathe 2.4s ease-in-out infinite;transform-origin:left center}
+@keyframes tea-breathe{0%,100%{opacity:.82;transform:scale(.995)}50%{opacity:1;transform:scale(1.005)}}
+.typing-text{color:var(--ink-3);font-size:12.5px}
+.dot{background:var(--green-deep)}
+.input-row.ink-panel{border-top:4px solid #141f16;box-shadow:inset 0 1px 0 rgba(227,200,148,.55),inset 0 10px 18px -14px rgba(0,0,0,.8)}
+.input-row.ink-panel :deep(.el-input__wrapper){min-height:48px}
+.input-row.ink-panel :deep(.el-input__inner){color:var(--ink);font-size:15px}
+.input-row.ink-panel :deep(.el-input__inner::placeholder){color:var(--ink-3)}
+.ask-btn.el-button,.stop-btn.el-button{min-height:48px;padding-inline:26px}
+.cite-link{min-height:44px;color:var(--green-ink);font-weight:600}
+.cite-unit,.cite-empty,.cite-note{color:var(--ink-3);font-size:12px}
+.cite-index{color:var(--cinnabar-deep);font-weight:700}
+@media (max-width:768px){.msg.assistant .bubble,.msg.user .bubble{padding:13px 15px}.input-row{gap:8px}.ask-btn.el-button,.stop-btn.el-button{flex:1}}
+@media (prefers-reduced-motion:reduce){.typing-bubble,.cite-chip{animation:none;transform:none;transition:none}}
+
 </style>

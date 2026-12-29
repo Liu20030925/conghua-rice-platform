@@ -7,13 +7,17 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { createRiceField } from '../utils/riceField'
 
 gsap.registerPlugin(ScrollTrigger)
+
+/* paused：开场动画播放期间由 Home 置 true，本场景停渲染让行，避免双 WebGL 同跑；
+   场景保留已初始化状态，开场结束立即续播，揭示瞬间不付初始化成本。 */
+const props = defineProps({ paused: { type: Boolean, default: false } })
 
 const root = ref(null)
 const cv = ref(null)
@@ -30,13 +34,17 @@ let st = null
 let disposed = false
 let inView = true
 let lastFrame = 0
-let t0 = 0
+/* 场景时钟只在实际渲染期间累积：开场暂停/切后台/滚出视口后恢复，稻浪相位不跳变。 */
+let elapsed = 0
+let lastTick = 0
+let lastW = 0
+let lastH = 0
 
 const cam = { scroll: 0, px: 0, py: 0, pxE: 0, pyE: 0 }
 
 const renderFrame = (tOverride) => {
   if (!renderer || !camera || !field) return
-  const t = tOverride ?? (performance.now() - t0) / 1000
+  const t = tOverride ?? elapsed
   field.update(t)
 
   cam.pxE += (cam.px - cam.pxE) * 0.05
@@ -51,7 +59,9 @@ const renderFrame = (tOverride) => {
 
 const animate = (now) => {
   raf = 0
-  if (disposed || document.hidden || !inView) return
+  if (disposed || props.paused || document.hidden || !inView) { lastTick = 0; return }
+  if (lastTick) elapsed += Math.min(now - lastTick, 100) / 1000
+  lastTick = now
   if (now - lastFrame >= 33) {
     lastFrame = now
     renderFrame()
@@ -62,13 +72,21 @@ const animate = (now) => {
 const syncPlayback = () => {
   cancelAnimationFrame(raf)
   raf = 0
-  if (disposed || !renderer || document.hidden || !inView) return
+  lastTick = 0
+  lastFrame = 0
+  if (disposed || !renderer || props.paused || document.hidden || !inView) return
   raf = requestAnimationFrame(animate)
 }
+
+watch(() => props.paused, (paused) => {
+  if (!paused && reduced) renderFrame(0.6)
+  syncPlayback()
+})
 
 const onVisibility = () => syncPlayback()
 
 const onMove = (e) => {
+  if (props.paused) return
   const el = root.value
   if (!el) return
   const r = el.getBoundingClientRect()
@@ -80,8 +98,8 @@ onMounted(() => {
   try {
     field = createRiceField()
     camera = new THREE.PerspectiveCamera(46, 1, 0.1, 300)
-    renderer = new THREE.WebGLRenderer({ canvas: cv.value, antialias: true, alpha: true, powerPreference: 'high-performance' })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer = new THREE.WebGLRenderer({ canvas: cv.value, antialias: true, alpha: true, powerPreference: 'low-power' })
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -89,13 +107,16 @@ onMounted(() => {
     renderer.setClearColor(0x000000, 0)
 
     const resize = () => {
-      if (!renderer) return
+      if (!renderer || !root.value) return
       const w = root.value.clientWidth || 1
       const h = root.value.clientHeight || 1
+      if (w === lastW && h === lastH) return
+      lastW = w
+      lastH = h
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       renderer.setSize(w, h, false)
-      if (reduced) renderFrame(0.6)
+      if (reduced && !props.paused) renderFrame(0.6)
     }
     resize()
     ro = new ResizeObserver(resize)
@@ -107,7 +128,12 @@ onMounted(() => {
     }, { rootMargin: '120px' })
     io.observe(root.value)
 
-    root.value.addEventListener('pointermove', onMove, { passive: true })
+    /* 开场期间只预渲染一帧暖机着色器/纹理，随后停渲染；揭示时续播不卡。 */
+    if (props.paused && !reduced) renderFrame(0)
+
+    if (window.matchMedia('(pointer: fine)').matches) {
+      root.value.addEventListener('pointermove', onMove, { passive: true })
+    }
 
     if (!reduced) {
       st = gsap.to(cam, {
@@ -116,7 +142,6 @@ onMounted(() => {
         scrollTrigger: { trigger: root.value, start: 'top bottom', end: 'bottom top', scrub: 0.6 }
       })
       document.addEventListener('visibilitychange', onVisibility)
-      t0 = performance.now()
       syncPlayback()
     }
   } catch (err) {
@@ -129,6 +154,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   ro?.disconnect()
   io?.disconnect()
+  st?.scrollTrigger?.kill()
   st?.kill()
   document.removeEventListener('visibilitychange', onVisibility)
   root.value?.removeEventListener('pointermove', onMove)

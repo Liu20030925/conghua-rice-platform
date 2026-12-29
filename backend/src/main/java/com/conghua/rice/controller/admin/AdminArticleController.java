@@ -5,7 +5,6 @@ import com.conghua.rice.common.RateLimit;
 import com.conghua.rice.common.Result;
 import com.conghua.rice.dto.ArticleRequest;
 import com.conghua.rice.entity.Article;
-import com.conghua.rice.entity.ArticleCategory;
 import com.conghua.rice.security.AdminRequired;
 import com.conghua.rice.service.ArticleService;
 import com.conghua.rice.service.CoverArtService;

@@ -40,6 +40,7 @@
       <!-- 当前知识点的错题：卡内滚动，页脚始终留在屏内 -->
       <section class="mk-panel fx-card" aria-live="polite" v-gather="{ dir: 'up', fx: 'fly', delay: 140 }">
         <header class="mg-head">
+          <span class="mg-seal" aria-hidden="true">批</span>
           <span class="mg-tag">{{ current.tag }}</span>
           <span class="mg-count">{{ current.count }} 题</span>
           <span class="mg-note">在闯关或自适应里答对同一题，它会自动移出错题本</span>
@@ -69,16 +70,17 @@
       </section>
     </template>
 
-    <el-empty v-else-if="!loading" description="暂无错题，太棒了！去答题闯关检验一下吧" :image-size="110">
-      <el-button type="primary" round @click="$router.push('/quiz')">去答题闯关</el-button>
+    <el-empty v-else-if="!loading" :description="loadError ? '错题本暂时取不到，请稍后重试' : '暂无错题，太棒了！去答题闯关检验一下吧'" :image-size="110">
+      <el-button v-if="loadError" type="primary" round @click="loadMistakes">重新加载</el-button>
+      <el-button v-else type="primary" round @click="$router.push('/quiz')">去答题闯关</el-button>
     </el-empty>
 
     <!-- 覆盖式侧栏：按知识点错情统计（ECharts 横向柱）+ 练习入口 -->
     <StageDrawer v-model="moreOpen" title="错情统计" kicker="ERROR ANALYSIS · 错情" theme="paper-drawer" handle="错情统计">
       <section class="sd-sec">
         <p class="sd-sec-t">按知识点分布 <b>共 {{ total }} 题</b></p>
-        <EChart v-if="groups.length" :option="tagOption" :height="Math.max(120, groups.length * 34 + 30) + 'px'" />
-        <p v-else class="sd-note">还没有错题记录。</p>
+        <EChart v-if="moreOpen && groups.length" :option="tagOption" :height="Math.max(120, groups.length * 34 + 30) + 'px'" />
+        <p v-else-if="!groups.length" class="sd-note">还没有错题记录。</p>
       </section>
       <section class="sd-sec">
         <p class="sd-sec-t">按知识点浏览 <b>点击展开讲解</b></p>
@@ -99,12 +101,13 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, defineAsyncComponent, onMounted, watch } from 'vue'
 import { mistakeList, mistakeExplain } from '../api'
 import ChapterRail from '../components/ChapterRail.vue'
 import PageBar from '../components/PageBar.vue'
 import StageDrawer from '../components/StageDrawer.vue'
-import EChart from '../components/EChart.vue'
+/* ECharts 只在侧栏打开时才需要：异步组件 + v-if=moreOpen 门控 */
+const EChart = defineAsyncComponent(() => import('../components/EChart.vue'))
 
 const moreOpen = ref(false)
 /* 侧栏：按知识点错情（横向柱，数据就是分组结果） */
@@ -128,6 +131,7 @@ const tagOption = computed(() => ({
 }))
 const groups = ref([])
 const loading = ref(true)
+const loadError = ref(false)
 const opened = reactive({})
 const explains = reactive({})
 const total = computed(() => groups.value.reduce((s, g) => s + g.count, 0))
@@ -174,13 +178,18 @@ const toggleExplain = async (m) => {
   }
 }
 
-onMounted(async () => {
+const loadMistakes = async () => {
+  loading.value = true
+  loadError.value = false
   try {
     groups.value = await mistakeList()
+  } catch {
+    loadError.value = true
   } finally {
     loading.value = false
   }
-})
+}
+onMounted(loadMistakes)
 </script>
 
 <style scoped>
@@ -249,22 +258,6 @@ onMounted(async () => {
 .mk-btn:active { transform: translateY(1px); }
 .mk-btn.ghost { border-color: var(--line-strong); background: transparent; box-shadow: none; }
 .mk-btn.ghost:hover { border-color: var(--green); background: var(--green-soft); }
-.mk-seal {
-  position: relative; z-index: 1;
-  flex: none; width: 60px; height: 60px;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--paper);
-  border: 1.5px solid var(--cinnabar); border-radius: var(--radius-md); color: var(--cinnabar);
-  font-size: 30px; transform: rotate(-4deg);
-  box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3.5px var(--cinnabar);
-}
-
-/* 分组列表 */
-.mk-group {
-  background: var(--paper); border: 1px solid var(--line);
-  border-radius: var(--radius-sm); box-shadow: var(--shadow-soft);
-  padding: 16px 18px;
-}
 .mg-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .mg-tag {
   font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: .06em;
@@ -274,7 +267,6 @@ onMounted(async () => {
 .mg-count { font-family: var(--mono); font-size: 11px; color: var(--gold-ink); background: var(--gold-soft); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 3px 10px; }
 
 .mk-item { border-top: 1px dashed var(--line-strong); padding: 14px 2px; }
-.mk-group .mk-item:first-of-type { border-top: none; }
 .mk-stem { font-size: 14.5px; color: var(--ink); line-height: 1.6; font-weight: 600; }
 .mk-answers { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
 .ans { font-family: var(--mono); font-size: 12px; border-radius: var(--radius-sm); padding: 3px 10px; border: 1px solid var(--line); }
@@ -321,5 +313,94 @@ onMounted(async () => {
 }
 @media (prefers-reduced-motion: reduce) {
   .spot-tag, .spot-arrow, .sp-meter i { transition: none; }
+}
+
+/* ============================================================
+   批注本：朱批红、订正痕、批注边栏、批改作业纸
+   ============================================================ */
+/* 统计读数：待订正数落朱砂 */
+.mk-stats .st-stat:first-child b { color: var(--cinnabar-deep); }
+.mk-stats .st-stat span { color: var(--muted); }
+
+/* 聚光签牌 → 批注签：顶沿朱批线，当前签落「错」印；光晕改稻金/朱砂 */
+.spot-beam {
+  background:
+    radial-gradient(ellipse 22% 100% at 50% 0, rgba(227, 200, 148, .34), transparent 72%),
+    radial-gradient(ellipse 46% 60% at 50% 100%, rgba(166, 51, 31, .1), transparent 70%);
+}
+.spot-tag { border-top: 3px solid rgba(166, 51, 31, .45); background: var(--paper-warm); }
+.spot-tag.on { border-color: var(--cinnabar); border-top-color: var(--cinnabar); box-shadow: 0 0 0 1px rgba(166, 51, 31, .25), 0 24px 40px -28px rgba(127, 36, 20, .7); }
+.spot-tag.on::after {
+  content: "错"; position: absolute; right: 10px; bottom: 10px;
+  display: grid; place-items: center; width: 24px; height: 24px;
+  border: 1.5px solid var(--cinnabar); border-radius: 3px;
+  color: var(--cinnabar-deep); background: rgba(246, 222, 210, .65);
+  font-family: var(--serif); font-size: 12px; font-weight: 700; transform: rotate(6deg);
+}
+.sp-no { color: var(--muted); }
+.spot-tag.on .sp-no { color: var(--cinnabar-deep); font-weight: 700; }
+.sp-name { color: var(--ink); }
+.sp-count { color: var(--gold-ink); font-weight: 700; }
+.sp-meter { background: var(--line); }
+.sp-meter i { background: linear-gradient(90deg, var(--gold), var(--cinnabar)); }
+.spot-arrow { width: 44px; height: 44px; margin-top: -22px; background: var(--paper-warm); color: var(--ink-2); border-color: var(--line-strong); }
+.spot-arrow:hover:not(:disabled) { border-color: var(--cinnabar); color: var(--cinnabar-deep); }
+.spot-arrow:focus-visible, .spot-tag:focus-visible { outline: 2px solid var(--cinnabar); outline-offset: 3px; }
+.spot-pager { color: var(--muted); }
+
+/* 错题面板 = 批改作业纸：横格线 + 左沿朱批双线 */
+.mk-panel {
+  border-color: var(--line-strong);
+  background:
+    linear-gradient(90deg, transparent 0 34px, rgba(166, 51, 31, .4) 34px 35px, transparent 35px 39px, rgba(166, 51, 31, .18) 39px 40px, transparent 40px),
+    repeating-linear-gradient(180deg, transparent 0 31px, rgba(52, 71, 79, .08) 31px 32px),
+    var(--paper-warm);
+  padding-left: 52px;
+}
+.mg-seal {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px;
+  border: 1.5px solid var(--cinnabar); border-radius: 3px;
+  color: var(--cinnabar-deep); background: rgba(246, 222, 210, .65);
+  font-family: var(--serif); font-size: 14px; font-weight: 700; transform: rotate(-4deg);
+}
+.mg-tag { color: var(--cinnabar-deep); background: var(--cinnabar-soft); border-color: rgba(166, 51, 31, .4); }
+.mg-note { color: var(--muted); }
+
+/* 每题：订正痕——错答朱砂划线、正答墨绿印签、解析入批注边栏 */
+.mk-item { position: relative; border-top: 1px dashed rgba(166, 51, 31, .35); }
+.mk-item::before {
+  content: "✗"; position: absolute; left: -34px; top: 12px;
+  color: rgba(166, 51, 31, .55); font-family: var(--serif); font-size: 17px; font-weight: 700;
+  transform: rotate(-6deg); pointer-events: none;
+}
+.ans { padding: 5px 12px; font-weight: 600; }
+.ans.wrong { border-color: rgba(166, 51, 31, .45); text-decoration-thickness: 2px; text-decoration-color: var(--cinnabar); }
+.ans.right { border-color: rgba(61, 81, 56, .45); box-shadow: inset 0 0 0 1px rgba(61, 81, 56, .18); }
+.mk-analysis {
+  margin-left: 14px; padding: 8px 12px;
+  border-left: 2px solid var(--cinnabar);
+  background: linear-gradient(90deg, rgba(166, 51, 31, .05), transparent 60%);
+  color: var(--ink-3); font-family: var(--serif); font-size: 12.5px;
+}
+.ai-exp-btn {
+  min-height: 44px; padding: 0 4px; color: var(--cinnabar-deep);
+  border-bottom: 1.5px solid var(--cinnabar); text-underline-offset: 4px;
+}
+.ai-exp-btn:hover { color: var(--cinnabar); border-color: var(--cinnabar-deep); }
+.ai-exp-btn:focus-visible { outline: 2px solid var(--cinnabar); outline-offset: 3px; }
+.explain-box { border-left: 3px solid var(--cinnabar); background: var(--paper); }
+.exp-tag { color: var(--cinnabar-deep); border-color: var(--cinnabar); background: rgba(246, 222, 210, .55); }
+.mk-btn { min-height: 44px; }
+.mk-btn:focus-visible { outline: 2px solid var(--cinnabar); outline-offset: 3px; }
+
+@media (max-width: 700px) {
+  .mk-panel { padding-left: 40px; background-position: -12px 0, 0 0, 0 0; }
+  .mk-item::before { left: -26px; }
+  .mk-analysis { margin-left: 0; }
+  .mg-seal { width: 24px; height: 24px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .explain-box { animation: none; }
+  .ai-exp-btn, .mk-btn { transition: none; }
 }
 </style>

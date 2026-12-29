@@ -371,4 +371,36 @@ onBeforeUnmount(() => clearTimeout(sealTimer))
   .is-sealed, .stamp-in-enter-active { animation: none; transition: none; }
   .completion-meter i { transition: none; }
 }
+
+/* ===== 记田投稿（重设计追加）：稿纸竖栏 · 墨量完成度 · 稿签表单 ===== */
+.writing-sheet{background:
+ repeating-linear-gradient(90deg,transparent 0 71px,rgba(52,71,79,.07) 71px 72px),
+ linear-gradient(100deg,rgba(235,226,205,.36),transparent 18%),var(--paper-warm)}
+.writing-sheet :deep(.el-form-item__label){position:relative;padding-left:12px;color:var(--ink);font-size:13px}
+.writing-sheet :deep(.el-form-item__label)::before{content:"";position:absolute;left:0;top:5px;width:4px;height:14px;background:var(--cinnabar)}
+.writing-sheet :deep(.el-input__wrapper),.writing-sheet :deep(.el-select__wrapper){background:rgba(253,250,241,.92);box-shadow:0 0 0 1px var(--line-strong) inset}
+.writing-sheet :deep(.el-input__wrapper.is-focus),.writing-sheet :deep(.el-select__wrapper.is-focused){box-shadow:0 0 0 2px var(--green-deep) inset}
+.writing-sheet :deep(.el-input__inner),.writing-sheet :deep(.el-textarea__inner){color:var(--ink)}
+.writing-sheet :deep(.el-input__inner::placeholder),.writing-sheet :deep(.el-textarea__inner::placeholder){color:var(--ink-3)}
+.content-field :deep(.el-textarea__inner){background-color:rgba(253,250,241,.92);background-image:repeating-linear-gradient(180deg,transparent 0 27px,rgba(52,71,79,.14) 27px 28px),repeating-linear-gradient(90deg,transparent 0 27px,rgba(52,71,79,.05) 27px 28px)}
+.draft-state{color:var(--ink-3);font-size:11px}
+.action-note span{color:var(--green-ink);font-size:11px;font-weight:600}
+.action-note p{color:var(--ink-3);font-size:12px}
+.completion-panel{padding:16px;border:1px solid var(--line-strong);background:rgba(253,250,241,.85);box-shadow:var(--shadow-soft)}
+.completion-meter{position:relative;height:14px;border:1px solid var(--ink-3);background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(33,31,25,.35) calc(10% - 1px) 10%),var(--paper-deep);overflow:hidden}
+.completion-meter i{background:linear-gradient(90deg,var(--ink-3),var(--green-deep) 70%,var(--gold-ink));transition:none}
+.completion-list li{color:var(--ink-3);font-size:12.5px}
+.completion-list li.optional{color:var(--ink-3)}
+.completion-list li.done{color:var(--green-ink);font-weight:600}
+.completion-list li>b{font-size:11px;color:var(--ink-3)}
+.mine-summary small{color:rgba(253,250,241,.92);font-size:10px}
+.mine-summary:focus-visible,.sd-refresh:focus-visible{outline:2px solid var(--cinnabar);outline-offset:2px}
+.mine-item.status-3{opacity:1}
+.mine-index{color:var(--ink-3);font-size:11px}
+.mine-meta,.mine-kb{color:var(--ink-3);font-size:12px}
+.mine-actions a{display:inline-flex;align-items:center;min-height:44px;color:var(--green-ink);font-weight:600}
+.mine-actions :deep(.el-button){min-height:44px}
+.sd-refresh{min-height:44px;padding:0 8px;color:var(--green-ink);font-size:12px;font-weight:600}
+@media (prefers-reduced-motion:reduce){.draft-state i{animation:none}.mine-summary:hover{transform:none}}
+
 </style>

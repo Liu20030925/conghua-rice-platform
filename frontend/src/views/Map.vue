@@ -38,6 +38,12 @@
             :bases="bases" :active-key="activeKey" @pick="pickBase" />
         </transition>
 
+        <div class="compass" aria-hidden="true"><span class="cp-n">北</span><i class="cp-needle"></i></div>
+        <div class="map-legend" aria-hidden="true">
+          <span class="lg-t">图例</span>
+          <span><i class="lg-dot"></i>基地</span>
+          <span><i class="lg-line"></i>流溪河</span>
+        </div>
         <p class="map-hint mono">
           {{ mapMode === 'amap' ? '拖动查看 · 点光点看产区' : '点光点查看产区' }}
         </p>
@@ -57,160 +63,18 @@
       </div>
     </div>
 
-    <!-- 右：详情卡（独立一列，压不到地图） -->
-    <aside class="side" :class="{ 'is-closed': !cardOpen }">
-      <button class="side-rail" type="button" :aria-expanded="cardOpen" aria-controls="origin-detail"
-        :aria-label="cardOpen ? '收起详情' : '展开详情'" @click="cardOpen = !cardOpen">
-        <span class="rail-caret" aria-hidden="true">{{ cardOpen ? '›' : '‹' }}</span>
-        <span class="rail-text">{{ cardOpen ? '收起' : '产区详情' }}</span>
-      </button>
+    <MapDetailCard :bases="bases" :active="active" :active-key="activeKey" :card-open="cardOpen"
+      @toggle-card="cardOpen = !cardOpen" @zoom="openZoom" @zoom-leave="zoomShot = null"
+      @open-full="openFull" @image-error="onImageError" @locate="focusOnGlobe"
+      @next="nextBase" @open-amap="openAmap" @pick="pickBase" />
 
-      <div id="origin-detail" class="side-card" :class="{ 'is-empty': !active }" aria-live="polite">
-        <span class="sc-glow" aria-hidden="true"></span>
-        <template v-if="active">
-          <div class="sc-head">
-            <span class="sc-index mono">{{ idxLabel }}</span>
-            <span class="sc-live mono"><i aria-hidden="true"></i>在产</span>
-          </div>
-          <figure v-if="active.image" class="sc-shot" role="button" tabindex="0"
-            @mouseenter="openZoom($event, active)" @mouseleave="zoomShot = null"
-            @click="openFull(active)" @keydown.enter.prevent="openFull(active)">
-            <img :key="active.image" :src="active.image" :alt="active.name" width="640" height="360" loading="lazy" @error="onImageError">
-            <figcaption class="mono">{{ idxLabel }}</figcaption>
-            <span class="sc-zoom-hint mono" aria-hidden="true">放大 ⌗</span>
-          </figure>
-          <h2 class="sc-name font-display">{{ active.name }}</h2>
-          <p class="sc-addr">📍 {{ active.address || '广州市从化区' }}</p>
-          <p class="sc-desc">{{ active.description || '这一处基地的资料还在补充。' }}</p>
+    <MapSiteDrawer :open="drawerOpen" :bases="bases" :active="active" :active-key="activeKey"
+      @close="drawerOpen = false" @preview="preview" @select="selectFromDrawer"
+      @zoom="openZoom" @zoom-leave="zoomShot = null" @open-full="openFull"
+      @image-error="onImageError" />
 
-          <dl class="sc-meta mono">
-            <div><dt>经度</dt><dd>{{ fmtCoord(active.longitude, 'E') }}</dd></div>
-            <div><dt>纬度</dt><dd>{{ fmtCoord(active.latitude, 'N') }}</dd></div>
-            <div><dt>水系</dt><dd>流溪河</dd></div>
-          </dl>
-
-          <div class="sc-tags">
-            <span>丝苗米</span><span>晚造</span><span>生态种植</span>
-          </div>
-
-          <div class="sc-actions">
-            <button class="sc-locate" type="button" @click="focusOnGlobe">
-              <span aria-hidden="true">⌖</span> 在图上定位
-            </button>
-            <button class="sc-switch" type="button" aria-label="下一处基地" @click="nextBase">下一处 →</button>
-          </div>
-          <button class="sc-amap" type="button" @click="openAmap(active)">在高德地图打开 ↗</button>
-
-          <div class="sc-more">
-            <p class="mono">同区其他 / OTHER SITES</p>
-            <ul>
-              <li v-for="b in others" :key="baseKey(b)">
-                <button type="button" @click="pickBase(b)">
-                  <b class="mono">{{ String(indexOf(b) + 1).padStart(2, '0') }}</b>
-                  <span>{{ b.name }}</span>
-                  <em class="mono">→</em>
-                </button>
-              </li>
-            </ul>
-          </div>
-          <p class="sc-foot mono">数据自平台基地档案 · 点图上光点可切换</p>
-        </template>
-
-        <template v-else>
-          <span class="sc-index mono">SITE —</span>
-          <h2 class="sc-name font-display">点一颗光点</h2>
-          <p class="sc-desc">图上每颗光点都是一处种植基地，点它这里会换成那处的地址、水系与种植方式。</p>
-          <div class="sc-tags"><span>丝苗米</span><span>北回归线</span><span>流溪河</span></div>
-        </template>
-      </div>
-    </aside>
-
-    <!-- 全部产区：从右侧弹开。挂到 body 上，才不会被困在 content 的层叠上下文里被导航压住 -->
-    <Teleport to="body">
-      <div v-if="drawerOpen" class="drawer-mask" @click="drawerOpen = false"></div>
-    </Teleport>
-    <Teleport to="body">
-    <aside class="drawer" :class="{ open: drawerOpen }" :aria-hidden="!drawerOpen" aria-label="全部产区">
-      <header class="drawer-head">
-        <div>
-          <span class="kicker mono">ALL SITES</span>
-          <h2 class="font-display">全部产区</h2>
-        </div>
-        <button class="drawer-close" type="button" aria-label="关闭" @click="drawerOpen = false">✕</button>
-      </header>
-      <!-- 悬停即预览：图、名、地址、说明都在这儿，不用点开另一处 -->
-      <div class="dpreview" :class="{ 'is-empty': !active }">
-        <template v-if="active">
-          <figure class="dp-shot" role="button" tabindex="0"
-            @mouseenter="openZoom($event, active)" @mouseleave="zoomShot = null"
-            @click="openFull(active)" @keydown.enter.prevent="openFull(active)">
-            <img :key="active.image" :src="active.image || '/images/origin-field.jpg'"
-              :alt="active.name" width="640" height="360" loading="lazy" @error="onImageError">
-            <span class="dp-badge mono">SITE {{ String(bases.findIndex((b) => baseKey(b) === activeKey) + 1).padStart(2, '0') }}</span>
-          </figure>
-          <h3 class="font-display">{{ active.name }}</h3>
-          <p class="dp-addr">📍 {{ active.address || '广州市从化区' }}</p>
-          <p class="dp-desc">{{ active.description || '这一处基地的资料还在补充。' }}</p>
-          <div class="dp-tags"><span>丝苗米</span><span>晚造</span><span>生态种植</span></div>
-        </template>
-        <p v-else class="dp-hint mono">把指针移到下面的产区上，这里会显示它的图和说明</p>
-      </div>
-
-      <ul class="drawer-list">
-        <li v-for="(b, i) in bases" :key="b.id ?? b.name" :style="{ '--i': i }">
-          <button type="button" class="dl-row" :class="{ on: activeKey === baseKey(b) }"
-            @mouseenter="preview(b)" @focus="preview(b)" @click="selectFromDrawer(b)">
-            <b class="mono">{{ String(i + 1).padStart(2, '0') }}</b>
-            <span class="dl-text">
-              <em>{{ b.name }}</em>
-              <i>{{ b.address || '广州市从化区' }}</i>
-            </span>
-            <span class="dl-go" aria-hidden="true">→</span>
-          </button>
-        </li>
-      </ul>
-      <p class="drawer-foot mono">{{ bases.length }} SITES · 沿流溪河 · 北回归线穿境</p>
-    </aside>
-    <!-- 抽屉左沿的拉手：独立定位，不跟着抽屉滑动，点完它原地不动 -->
-    <transition name="grip">
-      <button v-if="drawerOpen" class="drawer-grip" type="button"
-        aria-label="收起全部产区" title="收起全部产区" @click="drawerOpen = false">
-        <span aria-hidden="true">›</span><em>收起</em>
-      </button>
-    </transition>
-    </Teleport>
-
-    <!-- 悬停大图：跟着鼠标所在那张图的垂直中线弹在它左侧，看清细节 -->
-    <Teleport to="body">
-      <transition name="zoom">
-        <div v-if="zoomShot" class="zoom-pop" role="presentation"
-          :style="{ width: zoomShot.w + 'px', top: zoomShot.top + 'px', right: zoomShot.right + 'px' }">
-          <img :src="zoomShot.src" :alt="zoomShot.name">
-          <div class="zp-cap">
-            <b class="mono">放大预览</b>
-            <span>{{ zoomShot.name }}</span>
-          </div>
-        </div>
-      </transition>
-    </Teleport>
-
-    <!-- 点图放大：铺满一屏看原图，点任意处退出 -->
-    <Teleport to="body">
-      <transition name="lb">
-        <div v-if="fullShot" class="lightbox" role="dialog" aria-modal="true" aria-label="图片大图" @click="fullShot = null">
-          <figure class="lb-frame" @click.stop>
-            <img :src="fullShot.src" :alt="fullShot.name">
-            <figcaption>
-              <b class="mono">SITE {{ String(bases.findIndex((b) => baseKey(b) === baseKey(fullShot.item)) + 1).padStart(2, '0') }}</b>
-              <span>{{ fullShot.name }}</span>
-            </figcaption>
-          </figure>
-          <button class="lb-close" type="button" aria-label="关闭大图" @click.stop="fullShot = null">✕</button>
-          <p class="lb-hint mono">点任意处退出</p>
-        </div>
-      </transition>
-    </Teleport>
-
+    <MapImagePreview :bases="bases" :zoom-shot="zoomShot" :full-shot="fullShot"
+      @close-full="fullShot = null" />
     <!-- 窄屏底部两个入口 -->
     <div class="mobile-bar">
       <button type="button" @click="cardOpen = true">产区详情</button>
@@ -223,11 +87,15 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { baseList } from '../api'
-import HoloGlobe from '../components/HoloGlobe.vue'
+/* 背景地球（Three.js）/高德（v-if 切换时才渲染）/抽屉与大图预览（非首屏）异步加载，拆出地图主包 */
+const HoloGlobe = defineAsyncComponent(() => import('../components/HoloGlobe.vue'))
 import ConghuaMap from '../components/ConghuaMap.vue'
-import AmapView from '../components/AmapView.vue'
+const AmapView = defineAsyncComponent(() => import('../components/AmapView.vue'))
+import MapDetailCard from '../components/MapDetailCard.vue'
+const MapSiteDrawer = defineAsyncComponent(() => import('../components/MapSiteDrawer.vue'))
+const MapImagePreview = defineAsyncComponent(() => import('../components/MapImagePreview.vue'))
 
 const bases = ref([])
 const loadErr = ref(false)
@@ -244,20 +112,6 @@ const cardOpen = ref(!isNarrow.value)
 
 const baseKey = (b) => String(b.id ?? b.name)
 const active = computed(() => bases.value.find((b) => baseKey(b) === activeKey.value) || null)
-const others = computed(() => bases.value.filter((b) => baseKey(b) !== activeKey.value).slice(0, 6))
-const indexOf = (b) => bases.value.findIndex((x) => baseKey(x) === baseKey(b))
-const idxLabel = computed(() => {
-  const i = bases.value.findIndex((b) => baseKey(b) === activeKey.value)
-  return `SITE ${String(i + 1).padStart(2, '0')} / ${String(bases.value.length).padStart(2, '0')}`
-})
-
-const fmtCoord = (v, dir) => {
-  const n = Number(v)
-  if (!Number.isFinite(n)) return '—'
-  const d = Math.floor(Math.abs(n))
-  const m = Math.round((Math.abs(n) - d) * 60)
-  return `${d}°${String(m).padStart(2, '0')}′${dir}`
-}
 
 /* 悬停看图：在图片左侧弹一张大图，不要被卡片的 overflow 剪掉，所以用 fixed 层 */
 const zoomShot = ref(null)
@@ -269,7 +123,7 @@ const openZoom = (event, item) => {
   let top = box.top + box.height / 2 - h / 2
   top = Math.max(12, Math.min(top, window.innerHeight - h - 12))
   zoomShot.value = {
-    src: item.image || '/images/origin-field.jpg',
+    src: item.image || '/images/origin-field.webp',
     name: item.name,
     item,
     w,
@@ -284,12 +138,12 @@ const onImageError = (event) => {
   const img = event.currentTarget
   if (img.dataset.fallbackApplied) return
   img.dataset.fallbackApplied = 'true'
-  img.src = '/images/origin-field.jpg'
+  img.src = '/images/origin-field.webp'
 }
 const openFull = (item) => {
   if (!item) return
   zoomShot.value = null
-  fullShot.value = { src: item.image || '/images/origin-field.jpg', name: item.name, item }
+  fullShot.value = { src: item.image || '/images/origin-field.webp', name: item.name, item }
 }
 
 const switchMode = (mode) => {
@@ -646,453 +500,6 @@ onBeforeUnmount(() => {
 .arc-tag.on::before { opacity: 1; }
 .arc-tag:focus-visible { outline: 2px solid #ffd698; outline-offset: 2px; }
 
-/* ---------- 右列：详情卡 ---------- */
-.side {
-  position: relative;
-  z-index: 4;
-  flex: 0 0 auto;
-  width: 300px;
-  /* 不给最小高度：详情卡内容再长也只在卡片里滚，不把整页主体撑破、签廊被挤出屏幕 */
-  min-height: 0;
-  display: flex;
-  align-items: stretch;
-  transition: width .42s var(--ease-out);
-}
-.side.is-closed { width: 42px; }
-
-.side-rail {
-  flex: none;
-  width: 42px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px;
-  border: 1px solid rgba(255, 198, 124, .28);
-  border-radius: 3px;
-  background: linear-gradient(180deg, rgba(22, 36, 48, .9), rgba(8, 15, 22, .94));
-  color: rgba(255, 226, 186, .78);
-  cursor: pointer;
-  transition: border-color var(--dur-fast), color var(--dur-fast), background var(--dur-fast);
-}
-.side-rail:hover { border-color: rgba(255, 214, 152, .62); color: #ffefd4; }
-.side:not(.is-closed) .side-rail { border-right: 0; border-radius: 3px 0 0 3px; }
-.rail-caret { font-size: 12px; line-height: 1; opacity: .8; }
-.rail-text { writing-mode: vertical-rl; font-family: var(--serif); font-size: 11.5px; letter-spacing: .28em; text-indent: .28em; }
-
-.side-card {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 16px 16px 14px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  border: 1px solid rgba(255, 198, 124, .3);
-  border-left: 0;
-  border-radius: 0 3px 3px 0;
-  background: linear-gradient(168deg, rgba(20, 33, 44, .92), rgba(8, 14, 20, .95));
-  box-shadow: inset 0 0 40px rgba(255, 176, 96, .06);
-  transition: opacity .3s ease, transform .3s var(--ease-out);
-  scrollbar-width: thin;
-}
-.side.is-closed .side-card {
-  opacity: 0;
-  transform: translateX(10px);
-  pointer-events: none;
-  border-width: 0;
-  padding: 0;
-  overflow: hidden;
-}
-.sc-glow {
-  position: absolute; inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: inset 0 0 30px rgba(255, 178, 96, .12);
-}
-
-.sc-shot {
-  position: relative;
-  flex: 0 0 auto;
-  aspect-ratio: 16 / 9;
-  margin: 10px 0 0;
-  overflow: hidden;
-  border: 1px solid rgba(255, 198, 124, .2);
-  border-radius: 2px;
-  background: #071018;
-}
-.sc-shot img {
-  display: block; width: 100%; height: 100%;
-  aspect-ratio: 16 / 9; object-fit: cover;
-  filter: grayscale(.28) sepia(.12) saturate(.9) brightness(.86);
-  animation: shot-in var(--dur-scene, 260ms) var(--ease-out) both;
-}
-@keyframes shot-in { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
-.sc-shot figcaption {
-  position: absolute; left: 8px; bottom: 6px;
-  color: rgba(255, 236, 208, .8);
-  font-size: 8px; letter-spacing: .16em;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, .9);
-}
-
-.sc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.sc-index { color: rgba(255, 214, 152, .68); font-size: 8.5px; letter-spacing: .18em; }
-.sc-live { display: inline-flex; align-items: center; gap: 5px; color: rgba(160, 236, 200, .86); font-size: 8.5px; letter-spacing: .14em; }
-.sc-live i { width: 5px; height: 5px; border-radius: 50%; background: #6fe3b0; box-shadow: 0 0 7px #6fe3b0; animation: live-dot 2s ease-in-out infinite; }
-@keyframes live-dot { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
-
-.sc-name {
-  margin: 10px 0 5px;
-  font-weight: 400; font-size: 17px; line-height: 1.4; letter-spacing: .02em;
-  color: #fff6e6;
-}
-.sc-addr { margin: 0 0 8px; color: rgba(255, 214, 152, .78); font-size: 11px; line-height: 1.6; }
-.sc-desc {
-  margin: 0;
-  color: rgba(232, 240, 246, .62);
-  font-family: var(--serif); font-size: 12px; line-height: 1.85;
-  display: -webkit-box; -webkit-line-clamp: 5; line-clamp: 5; -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.sc-meta { margin: 12px 0 0; padding: 8px 0 0; border-top: 1px solid rgba(255, 214, 152, .14); }
-.sc-meta div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
-.sc-meta dt { color: rgba(190, 212, 226, .4); font-size: 8.5px; letter-spacing: .14em; }
-.sc-meta dd { margin: 0; color: rgba(240, 248, 252, .76); font-size: 9.5px; letter-spacing: .05em; }
-
-.sc-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
-.sc-tags span {
-  padding: 2px 8px;
-  border: 1px solid rgba(255, 198, 124, .22);
-  border-radius: 999px;
-  color: rgba(255, 226, 186, .68);
-  font-size: 9px; letter-spacing: .06em;
-}
-
-.sc-actions { display: flex; gap: 6px; margin-top: 12px; }
-.sc-locate {
-  flex: 1;
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 36px;
-  border: 1px solid rgba(255, 198, 124, .4);
-  border-radius: 2px;
-  background: linear-gradient(180deg, rgba(255, 186, 96, .14), rgba(255, 186, 96, .03));
-  color: rgba(255, 236, 208, .92);
-  font-family: var(--serif); font-size: 11.5px; letter-spacing: .08em;
-  cursor: pointer;
-  transition: background var(--dur-base), border-color var(--dur-base);
-}
-.sc-locate:hover { background: rgba(255, 186, 96, .22); border-color: rgba(255, 214, 152, .68); }
-.sc-switch {
-  flex: none; min-height: 36px; padding: 0 11px;
-  border: 1px solid rgba(150, 190, 215, .24);
-  border-radius: 2px;
-  background: transparent;
-  color: rgba(206, 226, 238, .78);
-  font-size: 11px; letter-spacing: .04em;
-  cursor: pointer;
-  transition: border-color var(--dur-fast), color var(--dur-fast);
-}
-.sc-switch:hover { border-color: rgba(180, 220, 245, .48); color: #eaf4fa; }
-.sc-amap {
-  margin-top: 6px;
-  min-height: 26px;
-  border: 0; background: transparent;
-  color: rgba(150, 226, 240, .58);
-  font-size: 10px; letter-spacing: .04em;
-  cursor: pointer;
-  transition: color var(--dur-fast);
-}
-.sc-amap:hover { color: #ffe9c8; }
-.sc-more { margin-top: 14px; }
-.sc-more > p {
-  margin: 0 0 6px;
-  color: rgba(255, 214, 152, .45);
-  font-size: 8px; letter-spacing: .18em;
-}
-.sc-more ul { margin: 0; padding: 0; list-style: none; }
-.sc-more li + li { border-top: 1px solid rgba(120, 200, 230, .08); }
-.sc-more button {
-  display: flex; align-items: baseline; gap: 8px;
-  width: 100%; padding: 6px 2px;
-  border: 0; background: transparent; text-align: left;
-  color: rgba(226, 238, 246, .74);
-  font-size: 11px; line-height: 1.5;
-  cursor: pointer;
-  transition: color var(--dur-fast), padding-left var(--dur-fast);
-}
-.sc-more button b { flex: none; width: 18px; color: rgba(255, 210, 150, .4); font-size: 8.5px; font-weight: 400; }
-.sc-more button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sc-more button em { font-style: normal; color: rgba(255, 198, 124, .3); font-size: 10px; }
-.sc-more button:hover { color: #ffe9c6; padding-left: 6px; }
-.sc-more button:hover em { color: rgba(255, 214, 152, .8); }
-
-.sc-foot {
-  margin: auto 0 0;
-  padding-top: 10px;
-  border-top: 1px dashed rgba(120, 200, 230, .12);
-  color: rgba(150, 196, 214, .32);
-  font-size: 8.5px; letter-spacing: .1em; line-height: 1.7;
-}
-
-/* ---------- 悬停大图：卡片里的图看不清细节，指针一放就弹一张大的 ---------- */
-.sc-zoom-hint {
-  position: absolute; right: 8px; bottom: 6px;
-  color: rgba(255, 236, 208, .5);
-  font-size: 8px; letter-spacing: .12em;
-  opacity: 0;
-  transition: opacity var(--dur-fast);
-}
-.sc-shot:hover .sc-zoom-hint { opacity: 1; }
-
-.zoom-pop {
-  position: fixed;
-  z-index: 320;
-  padding: 5px;
-  border: 1px solid rgba(255, 198, 124, .38);
-  border-radius: 3px;
-  background: linear-gradient(160deg, rgba(18, 30, 40, .97), rgba(6, 12, 18, .99));
-  box-shadow: 0 30px 60px -28px #000, 0 0 40px rgba(255, 176, 96, .12);
-  pointer-events: none;
-  transform-origin: right center;
-}
-.zoom-pop img {
-  display: block; width: 100%;
-  aspect-ratio: 16 / 9; object-fit: cover;
-  border-radius: 2px;
-  filter: saturate(1.02) brightness(.98);
-}
-.zp-cap {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
-  padding: 7px 3px 2px;
-}
-.zp-cap b { color: rgba(255, 214, 152, .55); font-size: 8px; letter-spacing: .18em; font-weight: 400; }
-.zp-cap span { color: rgba(240, 248, 252, .84); font-size: 11px; letter-spacing: .02em; }
-
-.zoom-enter-active, .zoom-leave-active {
-  transition: opacity .16s ease, transform .22s var(--ease-out);
-}
-.zoom-enter-from, .zoom-leave-to { opacity: 0; transform: translateX(12px) scale(.96); }
-
-/* 图片可点：指针变成放大镜 */
-.sc-shot, .dp-shot { cursor: zoom-in; }
-.sc-shot:focus-visible, .dp-shot:focus-visible { outline: 1px solid rgba(255, 214, 152, .7); outline-offset: 2px; }
-/* 悬停大图不接鼠标（接了会在卡片与它之间来回闪），想看原图点卡片里的图 */
-
-/* ---------- 点图放大：一屏看原图 ---------- */
-.lightbox {
-  position: fixed; inset: 0; z-index: 400;
-  display: grid; place-items: center;
-  padding: 5vh 4vw;
-  background: rgba(2, 6, 10, .88);
-  backdrop-filter: blur(7px);
-  cursor: zoom-out;
-}
-.lb-frame {
-  position: relative;
-  margin: 0;
-  max-width: min(1160px, 92vw);
-  max-height: 86vh;
-  padding: 6px;
-  border: 1px solid rgba(255, 198, 124, .4);
-  border-radius: 3px;
-  background: linear-gradient(160deg, rgba(18, 30, 40, .98), rgba(6, 12, 18, 1));
-  box-shadow: 0 44px 90px -42px #000, 0 0 64px rgba(255, 176, 96, .14);
-  cursor: default;
-}
-.lb-frame img {
-  display: block;
-  max-width: 100%;
-  max-height: calc(86vh - 62px);
-  object-fit: contain;
-  border-radius: 2px;
-}
-.lb-frame figcaption {
-  display: flex; align-items: baseline; gap: 12px;
-  padding: 10px 4px 4px;
-}
-.lb-frame figcaption b { color: rgba(255, 214, 152, .6); font-size: 8.5px; letter-spacing: .18em; font-weight: 400; }
-.lb-frame figcaption span { color: rgba(244, 249, 252, .9); font-size: 13px; letter-spacing: .03em; }
-
-.lb-close {
-  position: absolute; right: 24px; top: 22px;
-  width: 40px; height: 40px;
-  display: grid; place-items: center;
-  border: 1px solid rgba(255, 198, 124, .34);
-  border-radius: 3px;
-  background: rgba(10, 18, 26, .8);
-  color: rgba(255, 236, 208, .8);
-  font-size: 14px; line-height: 1;
-  cursor: pointer;
-  transition: border-color var(--dur-fast), color var(--dur-fast), background var(--dur-fast), transform var(--dur-fast);
-}
-.lb-close:hover { border-color: rgba(255, 214, 152, .78); color: #fff6e6; background: rgba(255, 186, 96, .16); transform: rotate(90deg); }
-.lb-hint {
-  position: absolute; left: 50%; bottom: 20px;
-  transform: translateX(-50%);
-  margin: 0;
-  color: rgba(150, 196, 214, .38);
-  font-size: 9px; letter-spacing: .2em;
-}
-
-.lb-enter-active, .lb-leave-active { transition: opacity .24s ease; }
-.lb-enter-active .lb-frame, .lb-leave-active .lb-frame { transition: transform .34s var(--ease-out), opacity .24s ease; }
-.lb-enter-from, .lb-leave-to { opacity: 0; }
-.lb-enter-from .lb-frame, .lb-leave-to .lb-frame { transform: scale(.93); opacity: 0; }
-
-/* ---------- 全部产区抽屉 ---------- */
-.drawer-mask {
-  position: fixed; inset: 0; z-index: 300;
-  background: rgba(2, 6, 10, .54);
-  backdrop-filter: blur(2px);
-  animation: mask-in .24s ease both;
-}
-@keyframes mask-in { from { opacity: 0; } to { opacity: 1; } }
-
-.drawer {
-  position: fixed; top: 0; right: 0; bottom: 0; z-index: 301;
-  width: min(360px, 88vw);
-  display: flex; flex-direction: column;
-  padding: 18px 18px 14px;
-  background: linear-gradient(180deg, rgba(12, 24, 34, .98), rgba(6, 12, 18, .99));
-  border-left: 1px solid rgba(255, 198, 124, .26);
-  box-shadow: -30px 0 60px -30px #000;
-  transform: translateX(104%);
-  transition: transform .42s cubic-bezier(.22, 1, .3, 1);
-}
-.drawer.open { transform: none; }
-
-/* 抽屉左沿的竖向拉手：与详情卡的侧边拉手同一套语言 */
-.drawer-grip {
-  position: fixed;
-  right: calc(min(360px, 88vw) - 1px);
-  top: 50%;
-  z-index: 302;
-  width: 20px; height: 96px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
-  padding: 0;
-  border: 1px solid rgba(255, 206, 140, .5);
-  border-right: 0;
-  border-radius: 4px 0 0 4px;
-  background: linear-gradient(180deg, rgba(40, 62, 80, .99), rgba(13, 25, 35, 1));
-  color: rgba(255, 232, 198, .94);
-  font-size: 11px; line-height: 1;
-  cursor: pointer;
-  box-shadow:
-    0 18px 34px -16px #000,
-    0 0 22px rgba(255, 186, 96, .16),
-    inset 0 1px 0 rgba(255, 226, 186, .22);
-  transform: translateY(-50%) translateZ(0);
-  backface-visibility: hidden;
-  will-change: transform;
-  transition: border-color var(--dur-fast), color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast);
-}
-/* 进：淡入 + 从竖直方向展开一点，像把带子抽出来；出：原地淡掉，绝不跟着抽屉滑 */
-.grip-enter-active { transition: opacity .26s ease, transform .32s var(--ease-out); }
-.grip-leave-active { transition: opacity .12s ease; }
-.grip-enter-from { opacity: 0; transform: translateY(-50%) translateZ(0) scaleY(.86); }
-.grip-leave-to { opacity: 0; }
-.drawer-grip em { font-style: normal; writing-mode: vertical-rl; font-family: var(--serif); font-size: 10px; letter-spacing: .26em; text-indent: .26em; }
-.drawer-grip:hover {
-  border-color: rgba(255, 226, 172, .82);
-  color: #fff8ea;
-  background: linear-gradient(180deg, rgba(54, 82, 102, 1), rgba(18, 33, 45, 1));
-  box-shadow: 0 18px 34px -16px #000, 0 0 26px rgba(255, 200, 120, .3), inset 0 1px 0 rgba(255, 236, 204, .3);
-}
-.drawer-grip:hover span { transform: translateX(-2px); }
-.drawer-grip span { display: block; transition: transform var(--dur-base); }
-
-.drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(120, 200, 230, .14); }
-.drawer-head .kicker { color: rgba(255, 214, 152, .6); font-size: 8.5px; letter-spacing: .22em; }
-.drawer-head h2 { margin: 4px 0 0; font-weight: 400; font-size: 19px; letter-spacing: .04em; color: #f2f8fc; }
-.drawer-close {
-  width: 26px; height: 26px;
-  border: 1px solid rgba(150, 190, 215, .24);
-  border-radius: 2px;
-  background: transparent; color: rgba(206, 226, 238, .7);
-  font-size: 11px; cursor: pointer;
-  transition: border-color var(--dur-fast), color var(--dur-fast);
-}
-.drawer-close:hover { border-color: rgba(255, 214, 152, .6); color: #ffe9c8; }
-
-.dpreview {
-  padding: 12px 0 14px;
-  border-bottom: 1px solid rgba(120, 200, 230, .14);
-}
-.dp-shot {
-  position: relative;
-  flex: 0 0 auto;
-  aspect-ratio: 16 / 9;
-  margin: 0 0 10px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 198, 124, .22);
-  border-radius: 2px;
-  background: #071018;
-}
-.dp-shot img {
-  display: block; width: 100%; height: 100%;
-  aspect-ratio: 16 / 9; object-fit: cover;
-  filter: grayscale(.24) sepia(.1) saturate(.92) brightness(.9);
-  animation: shot-in var(--dur-scene, 260ms) var(--ease-out) both;
-}
-.dp-badge {
-  position: absolute; left: 8px; top: 7px;
-  padding: 2px 6px;
-  border: 1px solid rgba(255, 214, 152, .4);
-  border-radius: 2px;
-  background: rgba(6, 14, 20, .72);
-  color: rgba(255, 236, 208, .85);
-  font-size: 8px; letter-spacing: .14em;
-}
-.dpreview h3 {
-  margin: 0 0 4px;
-  font-weight: 400; font-size: 15px; line-height: 1.45; letter-spacing: .02em;
-  color: #fff6e6;
-}
-.dp-addr { margin: 0 0 6px; color: rgba(255, 214, 152, .76); font-size: 10.5px; }
-.dp-desc {
-  margin: 0;
-  color: rgba(232, 240, 246, .6);
-  font-family: var(--serif); font-size: 11.5px; line-height: 1.8;
-  display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.dp-tags { display: flex; gap: 5px; margin-top: 8px; }
-.dp-tags span {
-  padding: 2px 7px;
-  border: 1px solid rgba(255, 198, 124, .2);
-  border-radius: 999px;
-  color: rgba(255, 226, 186, .62);
-  font-size: 8.5px; letter-spacing: .05em;
-}
-.dp-hint { margin: 6px 0 0; color: rgba(150, 196, 214, .4); font-size: 9.5px; letter-spacing: .1em; }
-
-.drawer-list { flex: 1 1 auto; margin: 8px 0 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: thin; }
-.drawer-list li + li { border-top: 1px solid rgba(120, 200, 230, .1); }
-.dl-row {
-  display: flex; align-items: center; gap: 10px;
-  width: 100%; min-height: 50px; padding: 8px 6px;
-  border: 0; background: transparent; text-align: left;
-  cursor: pointer;
-  transition: background var(--dur-fast), padding-left var(--dur-fast);
-}
-.dl-row > b { flex: none; width: 22px; color: rgba(255, 210, 150, .5); font-size: 9.5px; letter-spacing: .1em; font-weight: 400; }
-.dl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.dl-text em { font-style: normal; color: rgba(232, 240, 246, .88); font-size: 12.5px; line-height: 1.5; }
-.dl-text i { font-style: normal; color: rgba(160, 196, 214, .5); font-size: 10px; }
-.dl-go { color: rgba(255, 198, 124, .35); font-size: 12px; transition: transform var(--dur-fast), color var(--dur-fast); }
-.dl-row:hover { background: rgba(255, 186, 96, .07); padding-left: 10px; }
-.dl-row:hover .dl-go { color: rgba(255, 214, 152, .85); transform: translateX(2px); }
-.dl-row.on { background: rgba(255, 186, 96, .1); }
-.dl-row.on > b { color: #ffe9c6; }
-.dl-row.on .dl-text em { color: #fff6e6; }
-/* 抽屉一拉开，条目自上而下逐条落位 */
-.drawer.open .dl-row { animation: dl-in .46s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 42ms + 90ms); }
-@keyframes dl-in {
-  from { opacity: 0; transform: translateX(14px); }
-  to { opacity: 1; transform: none; }
-}
-.drawer.open .dpreview { animation: dp-in .42s var(--ease-out) both; }
-@keyframes dp-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-
-.drawer-foot { margin: 10px 0 0; color: rgba(150, 196, 214, .34); font-size: 8.5px; letter-spacing: .16em; text-align: center; }
-
 /* ---------- 窄屏 ---------- */
 .mobile-bar { display: none; }
 .sheet-mask { display: none; }
@@ -1113,20 +520,6 @@ onBeforeUnmount(() => {
   /* 窄屏排不开一排签：光点与「全部产区」抽屉已经够用 */
   .site-arc { display: none; }
   .map-area { min-height: 320px; }
-
-  /* 卡片变成底部浮层，收起时不占位 */
-  .side {
-    position: fixed;
-    left: 8px; right: 8px; bottom: 56px;
-    width: auto;
-    max-height: 62vh;
-    z-index: 303;
-    transform: none;
-  }
-  .side.is-closed { display: none; }
-  .side-rail { display: none; }
-  .side-card { border: 1px solid rgba(255, 198, 124, .3); border-radius: 4px; }
-
   .sheet-mask {
     display: block;
     position: fixed; inset: 0; z-index: 302;
@@ -1151,14 +544,46 @@ onBeforeUnmount(() => {
   .mobile-bar button:last-child { border-color: rgba(120, 210, 235, .24); background: rgba(8, 18, 26, .7); color: rgba(210, 234, 244, .85); }
 
   .map-hint { display: none; }
-  .drawer { width: min(340px, 92vw); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .arc-tag, .arc-tag::before { transition: none; }
-  .side, .side-card, .drawer { transition: none; }
   .map-area :deep(.holo), .view-fade-enter-active, .view-fade-leave-active { transition: opacity .2s linear; }
   .map-area :deep(.holo.is-off), .view-fade-enter-from, .view-fade-leave-to { transform: none; filter: none; }
-  .sc-live i { animation: none; }
 }
+
+/* ===== 重设计：舆图（深墨底 + 稻金/朱砂签） ===== */
+.map-page{background:radial-gradient(90% 60% at 44% 0%,#1d2b26 0%,#101a17 52%,#0a120f 100%);color:#f4eee0}
+.stage-head{border-bottom:3px double rgba(232,201,138,.4);padding-bottom:10px}
+.sh-text .kicker{color:#e8c98a;font-size:9.5px}
+.sh-text h1{font-family:var(--display);color:#faf6ea;letter-spacing:.08em}
+.sh-text p{color:rgba(244,238,224,.78)}
+.view-switch{border-color:rgba(232,201,138,.4);border-radius:3px;background:rgba(10,18,15,.72)}
+.view-switch button{min-height:44px;padding:0 16px;color:rgba(244,238,224,.82);border-radius:2px}
+.view-switch button.on{color:#211f19;background:linear-gradient(180deg,#e8c98a,#c9a45c);box-shadow:inset 0 0 0 1.5px rgba(250,246,234,.65)}
+.all-btn{min-height:44px;padding:0 18px;border-color:var(--cinnabar);border-radius:3px;background:var(--cinnabar);color:#faf6ea;box-shadow:inset 0 0 0 1.5px rgba(250,246,234,.55)}
+.all-btn b{color:#f6ded2}
+.all-btn:hover{background:#8f2b19;border-color:#8f2b19}
+.map-area::after{content:"";position:absolute;right:-70px;top:-70px;width:300px;height:300px;border-radius:50%;pointer-events:none;background:repeating-radial-gradient(circle,transparent 0 26px,rgba(232,201,138,.13) 26px 27px,transparent 27px 54px);opacity:.8}
+.compass{position:absolute;right:14px;top:12px;z-index:5;width:58px;height:58px;border:1px solid rgba(232,201,138,.55);border-radius:50%;background:rgba(10,18,15,.55);pointer-events:none}
+.compass::before,.compass::after{content:"";position:absolute;left:50%;top:50%;background:rgba(232,201,138,.35)}
+.compass::before{width:1px;height:44px;transform:translate(-50%,-50%)}
+.compass::after{width:44px;height:1px;transform:translate(-50%,-50%)}
+.cp-n{position:absolute;left:50%;top:3px;transform:translateX(-50%);font-family:var(--callig);font-size:13px;color:#e8c98a;line-height:1}
+.cp-needle{position:absolute;left:50%;top:50%;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:20px solid var(--cinnabar);transform:translate(-50%,-96%) rotate(14deg);transform-origin:50% 96%}
+.map-legend{position:absolute;left:12px;bottom:118px;z-index:5;display:flex;align-items:center;gap:14px;padding:9px 14px;border:1px solid rgba(232,201,138,.45);border-radius:3px;background:rgba(10,18,15,.78);box-shadow:inset 0 0 0 3px rgba(10,18,15,.78),inset 0 0 0 4px rgba(232,201,138,.25);color:rgba(244,238,224,.92);font-family:var(--serif);font-size:11.5px;letter-spacing:.1em;pointer-events:none}
+.lg-t{font-family:var(--callig);font-size:14px;color:#e8c98a}
+.map-legend span{display:inline-flex;align-items:center;gap:6px}
+.lg-dot{width:8px;height:8px;border-radius:50%;background:#e8c98a;box-shadow:0 0 8px rgba(232,201,138,.9)}
+.lg-line{width:22px;height:2px;background:linear-gradient(90deg,transparent,#7fa3ad,transparent)}
+.map-hint{color:rgba(244,238,224,.72);font-size:10px}
+.arc-line{border-top-color:rgba(232,201,138,.5)}
+.arc-tag{border-color:rgba(232,201,138,.4);border-radius:0 0 3px 3px;background:linear-gradient(180deg,rgba(24,34,28,.96),rgba(12,20,16,.88));color:rgba(244,238,224,.92);box-shadow:inset 0 0 0 3px rgba(12,20,16,.6),inset 0 0 0 4px rgba(232,201,138,.16)}
+.arc-tag::after{content:"";position:absolute;left:50%;top:-5px;width:7px;height:7px;border-radius:50%;background:#e8c98a;transform:translateX(-50%)}
+.arc-tag b{color:#e8c98a}
+.arc-tag.on{border-color:var(--cinnabar);background:linear-gradient(180deg,rgba(74,32,20,.97),rgba(30,18,12,.92))}
+.arc-tag.on b{display:inline-block;background:var(--cinnabar);color:#faf6ea;padding:1px 6px;border-radius:2px;transform:rotate(-2deg)}
+@media(max-width:980px){.compass{width:46px;height:46px}.map-legend{bottom:12px;left:8px;padding:7px 10px}.mobile-bar button{min-height:48px;border-radius:3px}}
+@media(prefers-reduced-motion:reduce){.view-switch button,.all-btn{transition:none}}
+
 </style>

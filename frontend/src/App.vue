@@ -41,8 +41,6 @@
     <span class="mist mist-low"></span>
     <span class="mist mist-high"></span>
 
-    <!-- 漂浮墨点 / 稻花 -->
-    <i v-for="n in 14" :key="n" class="dust" :style="{ '--i': n }"></i>
   </div>
   <router-view />
   <PageCurtain />
@@ -195,37 +193,6 @@ a { color: inherit; text-decoration: none; }
 }
 .mist-low { bottom: 58px; }
 .mist-high { bottom: 210px; height: 92px; opacity: .5; }
-
-/* 漂浮墨点：14 个常驻上升动画已取消，只留纸纤维本身的颗粒 */
-.dust {
-  width: 3px; height: 3px;
-  border-radius: 50%;
-  background: rgba(33, 31, 25, .26);
-  bottom: -4vh;
-  display: none;
-}
-.dust:nth-child(3n) { background: rgba(91, 115, 83, .3); }
-.dust:nth-child(4n) { background: rgba(154, 118, 53, .28); }
-.dust:nth-child(1) { left: 8%; }
-.dust:nth-child(2) { left: 16%; }
-.dust:nth-child(3) { left: 24%; }
-.dust:nth-child(4) { left: 33%; }
-.dust:nth-child(5) { left: 41%; }
-.dust:nth-child(6) { left: 49%; }
-.dust:nth-child(7) { left: 56%; }
-.dust:nth-child(8) { left: 64%; }
-.dust:nth-child(9) { left: 72%; }
-.dust:nth-child(10) { left: 79%; }
-.dust:nth-child(11) { left: 86%; }
-.dust:nth-child(12) { left: 92%; }
-.dust:nth-child(13) { left: 97%; }
-.dust:nth-child(14) { left: 3%; }
-@keyframes dust-rise {
-  0% { transform: translateY(0) translateX(0); opacity: 0; }
-  12% { opacity: .9; }
-  72% { opacity: .45; }
-  100% { transform: translateY(-104vh) translateX(18px); opacity: 0; }
-}
 
 @media (max-width: 760px) {
   .range-far { bottom: 96px; height: 120px; }

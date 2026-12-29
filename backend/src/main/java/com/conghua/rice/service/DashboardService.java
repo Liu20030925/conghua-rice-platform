@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 @Slf4j
 @Service
@@ -80,7 +79,7 @@ public class DashboardService {
         for (int i = 6; i >= 0; i--) {
             LocalDate d = LocalDate.now().minusDays(i);
             String v = redisTemplate.opsForValue().get(RedisKeys.VISIT_COUNT + d.format(fmt));
-            long count = v == null ? 0 : Long.parseLong(v);
+            long count = parseLong(v);
             Map<String, Object> m = new HashMap<>();
             m.put("date", d.toString());
             m.put("count", count);
@@ -110,7 +109,7 @@ public class DashboardService {
     private long todayVisit() {
         String key = RedisKeys.VISIT_COUNT + LocalDate.now().format(DateTimeFormatter.ISO_DATE);
         String v = redisTemplate.opsForValue().get(key);
-        return v == null ? 0 : Long.parseLong(v);
+        return parseLong(v);
     }
 
     private long totalVisit() {
@@ -120,14 +119,24 @@ public class DashboardService {
                 ScanOptions.scanOptions().match(RedisKeys.VISIT_COUNT + "*").count(200).build())) {
             while (cursor.hasNext()) {
                 String key = cursor.next();
-                String v = redisTemplate.opsForValue().get(key);
-                if (v != null) {
-                    total += Long.parseLong(v);
-                }
+                total += parseLong(redisTemplate.opsForValue().get(key));
             }
         } catch (Exception e) {
             log.warn("统计累计访问量失败：{}", e.getMessage());
         }
         return total;
+    }
+
+    /** Redis 计数被外部写坏时按 0 处理，不让看板整页 500 */
+    private long parseLong(String v) {
+        if (v == null || v.isBlank()) {
+            return 0;
+        }
+        try {
+            return Long.parseLong(v.trim());
+        } catch (NumberFormatException e) {
+            log.warn("访问计数不是数字：{}", v);
+            return 0;
+        }
     }
 }

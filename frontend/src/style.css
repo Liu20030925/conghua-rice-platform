@@ -453,7 +453,6 @@ a { color: inherit; text-decoration: none; }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes ticker-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@keyframes seal-breath { 0%, 100% { transform: rotate(-3deg) scale(1); } 50% { transform: rotate(-2deg) scale(1.03); } }
 
 /* 通用滚动入场（v-reveal）：只做位移+淡入，不逐帧跑 filter 模糊（大区块模糊是滚动卡顿主因之一） */
 .rv { opacity: 0; transform: translateY(20px); transition: opacity .6s var(--ease-out), transform .6s var(--ease-out); }
@@ -480,7 +479,6 @@ img.img-in { opacity: 1; }
 }
 /* 墨段里的虚影：淡纸色，否则浓墨底上看不见等待中的元素 */
 .gath[data-on-ink]:not(.gathered) { opacity: .34; }
-@keyframes ghost-breathe { 0%, 100% { opacity: .05; } 50% { opacity: .16; } }
 
 /* PPT 式初始位姿（未 gathered 才生效） */
 .gath:not(.gathered)[data-fx="fly"][data-dir="up"] { transform: translateY(56px); }
@@ -534,63 +532,6 @@ img.img-in { opacity: 1; }
   100% { opacity: 1; transform: translateY(0); }
 }
 
-/* 落定瞬间的墨晕光圈（JS 注入 .gather-halo）：只作点睛，压住浓度，
-   否则纸面上会浮出一圈圈灰圆 */
-.gather-halo {
-  position: fixed;
-  z-index: 54;
-  border-radius: 50%;
-  pointer-events: none;
-  background: radial-gradient(circle,
-    rgba(33, 31, 25, .1) 0%,
-    rgba(33, 31, 25, .07) 38%,
-    rgba(33, 31, 25, .03) 58%,
-    rgba(33, 31, 25, 0) 76%);
-  animation: halo-ink .92s var(--ease-out) forwards;
-}
-@keyframes halo-ink {
-  0% { transform: scale(.5); opacity: .55; }
-  100% { transform: scale(1.12); opacity: 0; }
-}
-
-/* 粒子层（JS 创建，fixed 全屏，不受卡片 overflow 裁切） */
-.ink-particles {
-  position: fixed;
-  inset: 0;
-  z-index: 55;
-  pointer-events: none;
-  overflow: hidden;
-  contain: strict;
-}
-.gather-dot {
-  position: absolute;
-  display: block;
-  border-radius: 50%;
-  will-change: transform, opacity;
-  background: radial-gradient(circle at 36% 32%,
-    color-mix(in srgb, var(--dot-c, #211f19) 74%, #fff) 0%,
-    var(--dot-c, #211f19) 56%,
-    transparent 86%);
-  animation: dot-gather var(--dot-len, 900ms) var(--ease-brush) var(--dot-d, 0ms) forwards;
-}
-@keyframes dot-gather {
-  0% { transform: translate(var(--dot-x, 0), var(--dot-y, 0)) scale(1.15) rotate(14deg); opacity: 0; }
-  16% { opacity: 1; }
-  76% { opacity: .92; }
-  100% { transform: translate(0, 0) scale(.18) rotate(0deg); opacity: 0; }
-}
- /* 拖尾：墨行如笔锋留下的残墨 */
-.gather-dot::after {
-  content: "";
-  position: absolute;
-  left: 50%; top: 50%;
-  width: 150%;
-  height: 2px;
-  transform: translate(-50%, -50%) rotate(var(--dot-a, 0deg));
-  background: linear-gradient(90deg, var(--dot-c, #211f19), transparent);
-  opacity: .28;
-}
-
 /* 内页主区块：级联入场（总级联 ≤6 层） */
 .page-container > * { animation: ink-fade-up .72s var(--ease-out) both; }
 .page-container > *:nth-child(2) { animation-delay: .06s; }
@@ -634,22 +575,6 @@ img.img-in { opacity: 1; }
   mix-blend-mode: normal;
 }
 
-/* 输入晕墨：聚焦时纸面泛起一圈淡墨 */
-.ink-field { position: relative; }
-.ink-field::after {
-  content: "";
-  position: absolute;
-  left: 50%; top: 50%;
-  width: 120%; height: 140%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(ellipse at center, rgba(33, 31, 25, .1), transparent 66%);
-  transition: opacity .4s ease;
-  z-index: -1;
-}
-.ink-field.is-focus::after { opacity: 1; animation: field-bloom .6s var(--ease-out); }
-@keyframes field-bloom { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.7); } 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 
 /* 按键按下：纸面微陷 + 弹性回弹。
    用独立的 scale / translate 属性而不是 transform：transform 会把按钮自己的居中位移
@@ -953,7 +878,7 @@ img.img-in { opacity: 1; }
   }
   .rv { opacity: 1; transform: none; filter: none; }
   .gath, .gath:not(.gathered) { opacity: 1; transform: none; filter: none; clip-path: none; }
-  .ink-ripple, .gather-halo, .ink-particles { display: none !important; }
+  .ink-ripple { display: none !important; }
 }
 
 /* ============================================================
@@ -1150,6 +1075,206 @@ img.img-in { opacity: 1; }
     transition: none !important;
   }
   .rv { opacity: 1; transform: none; filter: none; }
-  .ink-ripple, .gather-halo, .ink-particles { display: none !important; }
+  .ink-ripple { display: none !important; }
   .fx-card, .ink-card { box-shadow: none; }
 }
+
+/* ============================================================
+   9. 设计系统 v8 · 各卷有别（2026-12-29 重设计）
+   一句话：同一张宣纸，十个场景——刊物/长卷/舆图/星图/试炼/
+   茶席/批注/农时/卷宗/门扉，靠氛围层+刊头+卡片语言区分，
+   令牌与印章把全站收回「墨田长卷」。
+   ============================================================ */
+:root {
+  --scene-accent: var(--green-deep);
+  --scene-accent-soft: var(--green-soft);
+  --seal-red: #a6331f;
+  --ink-night: #141a17;
+  --gold-bright: #c9a45c;
+  --ease-page: cubic-bezier(.22, .68, .18, 1);
+  --dur-page-in: 420ms;
+  --dur-page-out: 160ms;
+  --card-lift: 0 18px 38px -22px rgba(33, 31, 25, .55);
+  --focus-ring: 0 0 0 3px rgba(61, 81, 56, .28);
+}
+
+/* ---- 页面氛围层：每页一层专属底纹，固定在内容之后，不挡操作 ---- */
+.content { isolation: isolate; }
+.content::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .6s var(--ease-out);
+}
+.content:has(.articles-page)::before,
+.content:has(.detail-page)::before,
+.content:has(.search-page)::before,
+.content:has(.map-page)::before,
+.content:has(.qa-page)::before,
+.content:has(.contribute-page)::before,
+.content:has(.personal-page)::before,
+.content:has(.mistakes-page)::before,
+.content:has(.adaptive-page)::before,
+.content:has(.quiz-page)::before { opacity: 1; }
+
+/* 刊物：栏线竖纹 + 顶部刊头光 */
+.content:has(.articles-page)::before {
+  background:
+    linear-gradient(180deg, rgba(143, 106, 44, .14), transparent 240px),
+    repeating-linear-gradient(90deg, transparent 0 118px, rgba(33, 31, 25, .045) 118px 119px);
+}
+/* 长卷阅读：两侧装裱边 + 中央纸光 */
+.content:has(.detail-page)::before {
+  background:
+    linear-gradient(90deg, rgba(61, 81, 56, .16), transparent 9%, transparent 91%, rgba(61, 81, 56, .16)),
+    radial-gradient(60rem 30rem at 50% 0%, rgba(255, 252, 243, .5), transparent 65%);
+}
+/* 检索：检字格 */
+.content:has(.search-page)::before {
+  background:
+    linear-gradient(180deg, rgba(52, 71, 79, .12), transparent 260px),
+    repeating-linear-gradient(0deg, transparent 0 35px, rgba(52, 71, 79, .05) 35px 36px),
+    repeating-linear-gradient(90deg, transparent 0 35px, rgba(52, 71, 79, .05) 35px 36px);
+}
+/* 舆图：等高线水纹 */
+.content:has(.map-page)::before {
+  background:
+    radial-gradient(46rem 26rem at 82% 8%, rgba(52, 71, 79, .16), transparent 62%),
+    repeating-radial-gradient(circle at 78% 18%, transparent 0 46px, rgba(52, 71, 79, .07) 46px 47px, transparent 47px 92px),
+    repeating-radial-gradient(circle at 12% 88%, transparent 0 52px, rgba(61, 81, 56, .07) 52px 53px, transparent 53px 104px);
+}
+/* 茶席：暖光 + 水波 */
+.content:has(.qa-page)::before {
+  background:
+    radial-gradient(38rem 24rem at 50% 0%, rgba(201, 164, 92, .2), transparent 64%),
+    repeating-radial-gradient(circle at 50% 118%, transparent 0 34px, rgba(143, 106, 44, .06) 34px 35px, transparent 35px 68px);
+}
+/* 记田：稿纸横格 */
+.content:has(.contribute-page)::before {
+  background:
+    linear-gradient(180deg, rgba(166, 51, 31, .08), transparent 220px),
+    repeating-linear-gradient(0deg, transparent 0 31px, rgba(166, 51, 31, .055) 31px 32px);
+}
+/* 卷宗：仓储账册竖栏 */
+.content:has(.personal-page)::before {
+  background:
+    linear-gradient(180deg, rgba(61, 81, 56, .14), transparent 260px),
+    repeating-linear-gradient(90deg, transparent 0 148px, rgba(61, 81, 56, .06) 148px 149px);
+}
+/* 批注本：朱批边线 */
+.content:has(.mistakes-page)::before {
+  background:
+    linear-gradient(90deg, rgba(166, 51, 31, .14) 0 3px, transparent 3px),
+    linear-gradient(180deg, rgba(166, 51, 31, .09), transparent 240px),
+    repeating-linear-gradient(0deg, transparent 0 39px, rgba(33, 31, 25, .04) 39px 40px);
+}
+/* 农时历：节气刻度 */
+.content:has(.adaptive-page)::before {
+  background:
+    linear-gradient(180deg, rgba(91, 115, 83, .16), transparent 280px),
+    repeating-linear-gradient(90deg, transparent 0 23px, rgba(61, 81, 56, .07) 23px 24px, transparent 24px 96px, rgba(166, 51, 31, .12) 96px 98px);
+}
+/* 试炼场：签牌格 + 顶部金光 */
+.content:has(.quiz-page)::before {
+  background:
+    radial-gradient(42rem 22rem at 50% 0%, rgba(201, 164, 92, .24), transparent 62%),
+    repeating-linear-gradient(90deg, transparent 0 71px, rgba(143, 106, 44, .06) 71px 72px);
+}
+
+/* ---- 刊头升级：大题 + 印章角标 + 墨线生长 ---- */
+.page-head { padding-top: 26px; }
+.page-head h1 { font-size: clamp(34px, 4.2vw, 56px); }
+.page-head::after {
+  content: "";
+  position: absolute;
+  left: 0; bottom: -1px;
+  width: min(220px, 46%);
+  height: 2px;
+  background: linear-gradient(90deg, var(--cinnabar), var(--gold-bright), transparent);
+  transform-origin: left center;
+  animation: head-rule 900ms var(--ease-page) 120ms both;
+}
+@keyframes head-rule { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+.page-head .sub { font-size: 13.5px; color: var(--ink-3); }
+
+/* ---- 卡片语言：装裱纸本 hover 抬升（只动 transform/shadow） ---- */
+.el-card, .fx-card, .ink-card {
+  transition: transform .38s var(--ease-page), box-shadow .38s var(--ease-page), border-color .38s ease;
+}
+@media (hover: hover) {
+  .el-card:hover, .fx-card:hover, .ink-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--card-lift);
+    border-color: rgba(143, 106, 44, .45);
+  }
+}
+.el-button { min-height: 40px; }
+.el-button--primary {
+  background: linear-gradient(160deg, #47603f, var(--green-deep));
+  border-color: var(--green-ink);
+  box-shadow: 0 10px 22px -14px rgba(44, 58, 41, .8);
+}
+.el-button--primary:hover, .el-button--primary:focus {
+  background: linear-gradient(160deg, #55724c, #47603f);
+  transform: translateY(-1px);
+}
+.el-input__wrapper.is-focus, .el-textarea__inner:focus { box-shadow: var(--focus-ring), 0 0 0 1px var(--green-deep) inset !important; }
+.el-tag { border-radius: 2px; letter-spacing: .06em; }
+
+/* ---- 过渡 v10：幕布是加载遮罩（PageCurtain 盖住等就绪），页面在幕布后备好，
+   揭开时已是完整一页；页内级联在盖屏期间暂停，揭开后才走 ---- */
+html.page-covered .page-container > *,
+html.page-covered .page-head::after { animation-play-state: paused !important; }
+.page-enter-active {
+  transition:
+    opacity 420ms var(--ease-page),
+    transform 420ms var(--ease-page);
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(16px) scale(.998);
+}
+.page-leave-active {
+  transition:
+    opacity 160ms ease-in,
+    transform 160ms ease-in;
+}
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+/* 页内级联：收敛错峰，最多延到 .2s，不再整页乱飘 */
+.page-container > * { animation: scene-rise .5s var(--ease-page) both; }
+.page-container > *:nth-child(2) { animation-delay: .04s; }
+.page-container > *:nth-child(3) { animation-delay: .08s; }
+.page-container > *:nth-child(4) { animation-delay: .12s; }
+.page-container > *:nth-child(5) { animation-delay: .16s; }
+.page-container > *:nth-child(6) { animation-delay: .2s; }
+@keyframes scene-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 760px) {
+  .page-head h1 { font-size: clamp(30px, 9vw, 40px); }
+  .el-button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-enter-active, .page-leave-active { transition: opacity 1ms linear; }
+  .page-enter-from, .page-leave-to { transform: none; clip-path: none; }
+  .page-container > *, .page-head::after, .page-head h1 { animation: none !important; }
+  .content::before { transition: none; }
+  .el-card, .fx-card, .ink-card { transition: none; }
+  .el-card:hover, .fx-card:hover, .ink-card:hover { transform: none; }
+}
+/* 后台主打高效：无换页过渡、无页内级联，列表/表格即时呈现。
+   PageCurtain 对 /admin 不盖幕布；此处兜底关掉后台入场动画
+   （AI 生成等加载指示的功能性动画不在此列，照常转）。 */
+.admin-page-enter-active, .admin-page-leave-active { transition: none; }
+.admin-page-enter-from, .admin-page-leave-to { opacity: 1; transform: none; }
+.admin .main > *,
+.admin .main .page-container > *,
+.admin .main .stat { animation: none !important; }

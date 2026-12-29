@@ -10,6 +10,9 @@
     </PageBar>
 
     <div ref="cardEl" class="graph-card fx-card shape-scroll" v-gather="{ dir: 'up', fx: 'zoom', delay: 80 }">
+      <!-- 观星台取景框：四角铜勾（纯装饰） -->
+      <span class="obs-corner tl" aria-hidden="true"></span><span class="obs-corner tr" aria-hidden="true"></span>
+      <span class="obs-corner bl" aria-hidden="true"></span><span class="obs-corner br" aria-hidden="true"></span>
       <div class="mode-switch" role="tablist" aria-label="星图视图切换">
         <button :class="{ on: mode === '3d' }" @click="mode = '3d'">✦ 3D 星空</button>
         <button :class="{ on: mode === '2d' }" @click="mode = '2d'">平面星图</button>
@@ -29,6 +32,7 @@
         <em>{{ mode === '3d' ? '拖拽空白旋转视角 / 拖动星球 / 滚轮缩放 / 点击星球跳转 · 悬停点亮邻接星轨' : '拖拽节点 / 滚轮缩放 / 点击跳转' }} · 登录后按你的掌握度着色</em>
       </div>
       <div v-if="loading" class="graph-loading">星图绘制中…</div>
+      <div v-else-if="loadError" class="graph-loading">星图暂时取不到，请稍后刷新重试</div>
     </div>
 
     <!-- 星图之下：一行数字说明这张网有多大；入口与说明收进覆盖式侧栏 -->
@@ -78,6 +82,7 @@ const chartEl = ref(null)
 const cardEl = ref(null)
 const chart3dEl = ref(null)
 const loading = ref(true)
+const loadError = ref(false)
 const mode = ref('3d')          // 默认 3D 星空；WebGL 不可用时自动回退 2D
 const webglFailed = ref(false)
 const stats = reactive({ nodes: 0, links: 0, tags: 0 })
@@ -217,6 +222,7 @@ onMounted(async () => {
     else init2D()
   } catch {
     loading.value = false
+    loadError.value = true
   }
 })
 
@@ -229,46 +235,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .graph-page { max-width: 1200px; }
-
-/* 页头横幅：纸面刊头 + 淡墨线 + 柔墨影 */
-.graph-hero {
-  position: relative; overflow: hidden;
-  background: var(--paper);
-  border: 1px solid var(--line); border-radius: var(--radius-md);
-  box-shadow: var(--shadow-soft);
-  padding: 16px 22px; color: var(--ink);
-  display: flex; align-items: center; justify-content: space-between; gap: 18px;
-  margin-bottom: 12px;
-}
-.graph-hero::after {
-  content: ""; position: absolute; right: 0; top: 0; width: 140px; height: 100%;
-  background-image: radial-gradient(rgba(43, 41, 36, .14) 1px, transparent 1.4px);
-  background-size: 7px 7px; opacity: .5;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000);
-  mask-image: linear-gradient(90deg, transparent, #000);
-}
-.graph-hero .kicker { color: var(--qing); letter-spacing: .18em; font-size: 11px; }
-.graph-hero h1 {
-  font-size: clamp(26px, 3.4vw, 40px); font-weight: 900; letter-spacing: -.04em;
-  margin: 8px 0 6px; color: var(--ink); line-height: 1.15;
-}
-.gh-sub { color: var(--muted); font-size: 12px; margin: 0; max-width: 620px; }
-.gh-tags { margin-top: 9px; display: flex; gap: 8px; flex-wrap: wrap; position: relative; z-index: 1; }
-.gh-tags span {
-  font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--ink);
-  background: var(--paper-deep); border: 1.5px solid var(--ink);
-  border-radius: var(--radius-sm); padding: 2px 10px;
-}
-.gh-seal {
-  position: relative; z-index: 1;
-  flex: none; width: 48px; height: 48px;
-  display: flex; align-items: center; justify-content: center;
-  border: 2px solid var(--cinnabar); border-radius: 3px;
-  box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3.5px var(--cinnabar);
-  color: var(--cinnabar); font-size: 30px; font-weight: 900;
-  transform: rotate(-6deg);
-}
 
 /* 星图面板：深色舞台上的一块玻璃画框，2D 平面星图仍用宣纸底保证可读 */
 .graph-card {
@@ -414,6 +380,92 @@ onBeforeUnmount(() => {
 }
 @media (max-width: 600px) {
   .chart { min-height: 340px; }
-  .gh-seal { display: none; }
+}
+
+/* ============================================================
+   知识星图 · 观星台（墨田长卷夜境）
+   深空墨底 + 稻金铜勾取景框；所有深底文字 ≥4.5:1，触控 ≥44px
+   ============================================================ */
+/* 页签小印在夜底上原为朱砂（2.8:1 看不清）→ 提亮为朱砂浅晕 */
+.graph-page :deep(.pb-mark) {
+  color: #eda58d; border-color: rgba(237, 165, 141, .75);
+  background: rgba(166, 51, 31, .22);
+}
+.graph-page .st-btn { min-height: 44px; padding: 0 16px; color: #f2eee2; border-color: rgba(208, 165, 95, .45); }
+.graph-page .st-btn:hover { border-color: #d0a55f; color: #fffdf7; }
+.graph-page .st-btn:focus-visible, .mode-switch button:focus-visible, .jump:focus-visible {
+  outline: 2px solid #d0a55f; outline-offset: 3px;
+}
+
+/* 星图画框：墨青深空 + 稻金细框 + 内衬一圈观星台签边 */
+.graph-card {
+  background: linear-gradient(180deg, #0b1117, #101a21 58%, #0d141b);
+  border-color: rgba(208, 165, 95, .34);
+  box-shadow: inset 0 0 0 1px rgba(11, 17, 23, .9), inset 0 0 0 5px rgba(208, 165, 95, .07),
+    0 34px 64px -42px #000;
+}
+.obs-corner {
+  position: absolute; z-index: 6; width: 22px; height: 22px; pointer-events: none;
+  border: 0 solid rgba(208, 165, 95, .85);
+}
+.obs-corner.tl { top: 8px; left: 8px; border-top-width: 2px; border-left-width: 2px; }
+.obs-corner.tr { top: 8px; right: 8px; border-top-width: 2px; border-right-width: 2px; }
+.obs-corner.bl { bottom: 8px; left: 8px; border-bottom-width: 2px; border-left-width: 2px; }
+.obs-corner.br { bottom: 8px; right: 8px; border-bottom-width: 2px; border-right-width: 2px; }
+
+/* 深空底：黛青天光 + 稻金地平晕 + 静态星点（不占动画预算） */
+.chart3d {
+  background:
+    radial-gradient(circle 1.2px at 12% 22%, rgba(242, 238, 226, .8) 98%, transparent),
+    radial-gradient(circle 1px at 28% 64%, rgba(208, 165, 95, .75) 98%, transparent),
+    radial-gradient(circle 1.4px at 44% 14%, rgba(242, 238, 226, .65) 98%, transparent),
+    radial-gradient(circle 1px at 63% 38%, rgba(127, 166, 178, .8) 98%, transparent),
+    radial-gradient(circle 1.2px at 78% 18%, rgba(242, 238, 226, .7) 98%, transparent),
+    radial-gradient(circle 1px at 88% 56%, rgba(208, 165, 95, .65) 98%, transparent),
+    radial-gradient(circle 1px at 7% 78%, rgba(127, 166, 178, .6) 98%, transparent),
+    radial-gradient(circle 1.3px at 93% 84%, rgba(242, 238, 226, .55) 98%, transparent),
+    radial-gradient(ellipse 120% 90% at 50% 112%, rgba(143, 106, 44, .2), transparent 55%),
+    radial-gradient(ellipse 90% 70% at 50% -12%, rgba(52, 71, 79, .55), transparent 62%),
+    linear-gradient(180deg, #0a1016 0%, #0d161d 55%, #10161c 100%);
+}
+:deep(.star3d-label) { color: rgba(242, 238, 226, .9); }
+
+/* 视图切换：台签式铜框，选中态稻金底墨字 */
+.mode-switch { border-color: rgba(208, 165, 95, .45); background: rgba(11, 17, 23, .88); }
+.mode-switch button { min-height: 44px; padding: 0 18px; color: #d5dedb; }
+.mode-switch button + button { border-left-color: rgba(208, 165, 95, .35); }
+.mode-switch button:hover { color: #fffdf7; }
+.mode-switch button.on { background: #d0a55f; color: #1d1505; }
+
+/* 图例台签：亮字 + 星点辉光（色值与 script 节点色一致，只加光晕） */
+.legend-hint, .legend-hint.dark {
+  color: #e6e2d4; background: rgba(11, 17, 23, .82);
+  border-top: 1px solid rgba(208, 165, 95, .28);
+}
+.legend-hint em { color: #b9c4c2; }
+.legend-hint .dot { box-shadow: 0 0 7px 1px rgba(242, 238, 226, .28); }
+.graph-loading { color: #d0a55f; }
+.chart3d .webgl-fallback { color: #d5dedb; }
+
+/* 星图之下数字：观星台签——稻金界栏 + 亮色读数 */
+.st-stats { border-top: 1px solid rgba(208, 165, 95, .35); padding-top: 14px; }
+.st-stats .st-stat b { color: #f2eee2; }
+.st-stats .st-stat span { color: #b9c4c2; }
+.st-stats .st-stat.wide span { font-family: var(--serif); color: #d5dedb; }
+
+/* 侧栏入口：台签按钮，触控达标 */
+.jump { min-height: 48px; border-color: rgba(208, 165, 95, .4); color: #f2eee2; }
+.jump:hover { background: rgba(208, 165, 95, .14); border-color: #d0a55f; color: #fffdf7; }
+
+@media (max-width: 600px) {
+  .mode-switch { top: 8px; right: 8px; }
+  .mode-switch button { padding: 0 13px; }
+  .legend-hint { gap: 8px 10px; padding: 10px 12px 12px; }
+  .legend-hint .dot { margin-left: 6px; }
+  .legend-hint em { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .legend-hint .dot { animation: none; }
+  .jump { transition: none; }
 }
 </style>

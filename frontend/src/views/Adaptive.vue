@@ -25,6 +25,11 @@
           先读你的答题记录，找出错得最多的知识点，再按难度抽 5 道题。<br />
           每轮结束，AI 按正确率建议下一轮升档还是降档。
         </p>
+        <!-- 农时历节气刻度（纯装饰）：档位如农时标记，顺节气而进 -->
+        <div class="solar-strip" aria-hidden="true">
+          <span>立春</span><span>雨水</span><span>惊蛰</span><span>春分</span>
+          <span>清明</span><span>谷雨</span><span>立夏</span><span>小满</span>
+        </div>
 
         <div class="tier-row" :class="{ 'mode-auto': !picking }" role="radiogroup" aria-label="难度选择">
           <button v-for="(d, i) in tiers" :key="d.key" type="button" role="radio" class="tier-card"
@@ -210,15 +215,11 @@ const grade = async () => {
 </script>
 
 <style scoped>
-/* ============ AI 自适应出题官：深色舞台上的三张玻璃难度卡 ============ */
-/* 一屏：卡片吃掉书眉以下的全部高度；矮屏由 v-fit 整体等比缩小，不按视口高度逐项去挤 */
-.stage .ad-card { flex: 1; min-height: 0; }
-.stage .ad-card > .el-card__body { min-height: 0; }
+/* ============ AI 自适应出题官 ============ */
+/* 内容区内部滚动；矮屏由 v-fit 整体等比缩小，不按视口高度逐项去挤 */
 .ad-scroll { flex: 1; min-height: 0; overflow-y: auto; margin-right: -8px; padding-right: 8px; scrollbar-width: thin; }
-.stage .ad-card > .el-card__body > .ad-scroll { flex: 1; }
 
 /* 开始页 */
-.stage .ad-start .start-panel { flex: 1 0 auto; display: flex; flex-direction: column; align-items: stretch; padding: 0; text-align: left; }
 .mode-switch {
   align-self: center; display: inline-flex; gap: 2px; padding: 3px;
   border: 1px solid var(--st-line-2); border-radius: 999px; background: rgba(255, 255, 255, .04);
@@ -382,5 +383,102 @@ const grade = async () => {
 }
 @media (prefers-reduced-motion: reduce) {
   .tier-card, .tier-mark, .mode-switch button, .go-btn.el-button, .go-btn.el-button::before { transition: none; }
+}
+
+/* ============================================================
+   农时历：节气刻度、历页档位、历书结果页
+   并修复纸境下三处对比度事故（深字压深底 / 浅粉字压宣纸）
+   ============================================================ */
+/* 定档开关：选中态墨绿底须配纸色字（原深字压深底仅 2.3:1） */
+.mode-switch { border-color: var(--line-strong); background: rgba(253, 250, 241, .8); }
+.mode-switch button { min-height: 44px; color: var(--muted); }
+.mode-switch button:hover { color: var(--ink); }
+.mode-switch button.on { background: var(--green-deep); color: var(--paper-warm); }
+.mode-switch button:focus-visible { outline: 2px solid var(--cinnabar); outline-offset: 3px; }
+.start-desc { color: var(--ink-3); }
+
+/* 节气刻度条：历书页眉的时令标尺 */
+.solar-strip {
+  display: flex; justify-content: space-between; gap: 4px;
+  max-width: 720px; margin: 20px auto 0; padding-top: 10px;
+  border-top: 1px solid var(--line-strong);
+  background: repeating-linear-gradient(90deg, var(--line-strong) 0 1px, transparent 1px 12.5%)
+    top left / 100% 7px no-repeat;
+}
+.solar-strip span {
+  flex: 1; text-align: center; color: var(--muted);
+  font-family: var(--serif); font-size: 11px; letter-spacing: .22em;
+}
+.solar-strip span:nth-child(4) { color: var(--cinnabar-deep); font-weight: 700; }
+
+/* 档位历页：宣纸格线 + 顶沿节气刻度 + 档字印 */
+.tier-card {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(61, 81, 56, .07) 27px 28px),
+    linear-gradient(165deg, var(--paper-warm), var(--paper) 78%);
+  border-color: var(--line-strong);
+  box-shadow: 0 16px 32px -26px rgba(33, 31, 25, .65);
+}
+.tier-card::before {
+  height: 7px; opacity: 1;
+  background: repeating-linear-gradient(90deg, var(--tc) 0 1.5px, transparent 1.5px 14px);
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent);
+  mask-image: linear-gradient(180deg, #000, transparent);
+}
+.tier-card:hover { border-color: var(--tc); }
+.tier-card.on { box-shadow: inset 0 0 0 1px var(--tc), 0 20px 38px -26px rgba(33, 31, 25, .7); }
+.tier-no { color: var(--muted); }
+.tier-name { color: var(--ink); }
+.tier-body { color: var(--ink-3); }
+.tier-foot { border-top-color: var(--line); color: var(--muted); }
+.tier-mark { background: rgba(253, 250, 241, .75); }
+.tier-card:focus-visible { outline-color: var(--cinnabar); }
+
+/* 出题按钮：稻金墨字，浸染后纸色字（原深字压金墨仅 1.9:1） */
+.go-btn.el-button { border-color: var(--gold-ink); color: var(--gold-ink); background: rgba(253, 250, 241, .6); }
+.go-btn.el-button::before { background: var(--gold-ink); }
+.go-btn.el-button:hover:not(.is-disabled) { color: var(--paper-warm); }
+.go-btn.el-button:focus-visible { outline: 2px solid var(--cinnabar); outline-offset: 3px; }
+/* 报错：朱砂批注签（原浅粉字压宣纸仅 1.8:1） */
+.gen-error {
+  color: var(--cinnabar-deep); background: var(--cinnabar-soft);
+  border: 1px dashed var(--cinnabar); border-radius: 2px; padding: 6px 14px;
+}
+
+/* 答题历页：题号如历日签，选项整行可点 */
+.q-item { border-top: 1px solid var(--line); padding: 16px 4px; }
+.q-no { background: var(--green-deep); color: var(--paper-warm); transform: rotate(-2deg); }
+.diff-badge, .weak-chip { padding: 5px 12px; }
+.q-opts { gap: 8px; width: 100%; }
+.q-opt {
+  width: 100%; min-height: 48px; margin-right: 0; padding: 6px 14px;
+  border: 1px solid var(--line); border-radius: 2px; background: rgba(253, 250, 241, .65);
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast);
+}
+.q-opt:hover { transform: translateX(3px); border-color: var(--green); }
+.q-opts :deep(.el-radio.is-checked) { border-color: var(--green-deep); background: var(--green-soft); box-shadow: inset 3px 0 0 var(--green-deep); }
+.q-opts :deep(.el-radio__label) { color: var(--ink-2); font-family: var(--serif); line-height: 1.7; white-space: normal; }
+.submit-row { border-top: 3px double var(--line-strong); }
+.submit-note { color: var(--muted); }
+.submit-row .el-button { min-height: 48px; }
+
+/* 结果历书页：分数印 + 逐题历条 */
+.score-ring { border: 2px solid var(--gold-ink); outline: 1px solid rgba(143, 106, 44, .45); outline-offset: 3px; transform: rotate(-2deg); }
+.next-chip { min-height: 44px; padding: 0 18px; }
+.next-chip:focus-visible { outline: 2px solid var(--cinnabar); outline-offset: 3px; }
+.r-item { border-top: 1px solid var(--line); padding: 14px 4px 14px 14px; border-left: 3px solid var(--green); }
+.r-item.bad { border-left-color: var(--cinnabar); background: linear-gradient(90deg, rgba(166, 51, 31, .05), transparent 55%); }
+.r-mark { transform: rotate(-3deg); }
+.r-analysis { margin-left: 28px; padding-left: 10px; border-left: 2px solid var(--gold); color: var(--ink-3); }
+
+@media (max-width: 640px) {
+  .solar-strip span { font-size: 10px; letter-spacing: .08em; }
+  .solar-strip span:nth-child(even) { display: none; }
+  .r-analysis { margin-left: 0; }
+  .go-btn.el-button { min-width: min(260px, 100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .q-opt { transition: none; }
+  .q-opt:hover { transform: none; }
 }
 </style>

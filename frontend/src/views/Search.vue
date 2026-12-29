@@ -16,6 +16,7 @@
         <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2" />
         <path d="m15.5 15.5 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
       </svg>
+      <span class="index-seal" aria-hidden="true">检</span>
       <input v-model="kw" type="search" placeholder="例如：香米怎么煮更好吃 / 储存方法 / 晚造稻…" maxlength="60" />
       <button type="submit" class="search-btn">搜 索</button>
     </form>
@@ -47,7 +48,7 @@
           class="a-card fx-card"
           v-gather="{ dir: i % 2 ? 'right' : 'left', fx: 'fly', delay: 60 + i * 60 }">
           <div class="a-cover">
-            <img v-if="h.article.coverImage" :src="h.article.coverImage" :alt="h.article.title" loading="lazy" />
+            <img v-if="h.article.coverImage" :src="h.article.coverImage" :alt="h.article.title" loading="lazy" decoding="async" />
             <span class="score-chip">相关度 {{ Math.round(h.score * 100) }}%</span>
           </div>
           <div class="a-body">
@@ -80,7 +81,7 @@
     <StageDrawer v-model="moreOpen" title="检索台" kicker="SEARCH DESK · 检索台" theme="paper-drawer" handle="检索历史">
       <section v-if="searched && scoreRows.length" class="sd-sec">
         <p class="sd-sec-t">本次相关度 <b>文章命中前 {{ scoreRows.length }} 条</b></p>
-        <EChart :option="scoreOption" :height="scoreRows.length * 34 + 20 + 'px'" />
+        <EChart v-if="moreOpen" :option="scoreOption" :height="scoreRows.length * 34 + 20 + 'px'" />
       </section>
       <section class="sd-sec">
         <p class="sd-sec-t">检索历史 <b>只保存在本机浏览器</b></p>
@@ -99,13 +100,14 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { semanticSearch } from '../api'
 import ChapterRail from '../components/ChapterRail.vue'
 import PageBar from '../components/PageBar.vue'
 import StageDrawer from '../components/StageDrawer.vue'
-import EChart from '../components/EChart.vue'
+/* ECharts 只在侧栏打开时才需要：异步组件 + v-if=moreOpen 门控 */
+const EChart = defineAsyncComponent(() => import('../components/EChart.vue'))
 
 const route = useRoute()
 const router = useRouter()
@@ -330,4 +332,36 @@ watch(() => route.query.q, (q) => { if (q && q !== kw.value) doSearch(q) }, { im
   .a-grid { grid-template-columns: 1fr; }
   .big-search { flex-wrap: wrap; }
 }
+
+/* ===== 重设计：检索全卷 · 索引卡/检字格 ===== */
+.big-search{position:relative;border:1.5px solid var(--ink);border-radius:3px;background-color:#faf6ea;background-image:linear-gradient(rgba(52,71,79,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(52,71,79,.07) 1px,transparent 1px);background-size:26px 26px;box-shadow:0 16px 30px -22px rgba(33,31,25,.55),inset 0 0 0 4px #faf6ea,inset 0 0 0 5px var(--line);padding:12px 12px 12px 16px}
+.big-search:focus-within{box-shadow:0 16px 30px -22px rgba(33,31,25,.55),inset 0 0 0 4px #faf6ea,inset 0 0 0 5px var(--green-deep)}
+.index-seal{flex:none;width:34px;height:34px;display:grid;place-items:center;background:var(--cinnabar);color:#faf6ea;font-family:var(--callig);font-size:19px;border-radius:3px;transform:rotate(-3deg);box-shadow:inset 0 0 0 1.5px #faf6ea,inset 0 0 0 3px var(--cinnabar)}
+.big-search input{min-height:44px;font-family:var(--serif);font-size:16px}
+.big-search input::placeholder{color:var(--muted)}
+.search-btn{min-height:48px;border-radius:3px;background:var(--green-deep);letter-spacing:.34em;padding:0 30px}
+.mode-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line-strong);border-left:4px solid var(--gold);background:#faf6ea;color:var(--muted)}
+.sh-label{border-top:3px double var(--ink);padding-top:14px;color:var(--ink)}
+.sh-grid{counter-reset:idxcard}
+.sh-item{position:relative;min-height:56px;border-radius:2px;background:#faf6ea;box-shadow:inset 0 0 0 4px #faf6ea,inset 0 0 0 5px var(--line-light);padding:14px 16px 14px 48px;counter-increment:idxcard;transition:transform .28s var(--ease-out),opacity .28s var(--ease-out)}
+.sh-item::before{content:counter(idxcard,decimal-leading-zero);position:absolute;left:14px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--gold-ink);border:1px solid var(--line-strong);padding:3px 5px;background:var(--gold-soft)}
+.sh-item::after{content:"";position:absolute;left:0;right:0;top:5px;height:1px;background-image:linear-gradient(90deg,var(--line-strong) 3px,transparent 3px);background-size:9px 1px;opacity:.55}
+.sh-item:hover{transform:translateY(-3px)}
+.sec-title{gap:12px}
+.sec-title::after{content:"";flex:1;height:5px;border-top:2px solid var(--ink);border-bottom:1px solid var(--ink)}
+.dot{border-radius:2px;transform:rotate(45deg)}
+.a-grid{counter-reset:hitcard}
+.a-card{position:relative;border-radius:3px;background:#faf6ea;box-shadow:0 14px 26px -20px rgba(33,31,25,.5),inset 0 0 0 4px #faf6ea,inset 0 0 0 5px var(--line-light);counter-increment:hitcard;transition:transform .3s var(--ease-out),opacity .3s var(--ease-out)}
+.a-card::before{content:"No." counter(hitcard,decimal-leading-zero);position:absolute;left:10px;top:8px;z-index:2;font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:#faf6ea;background:rgba(33,31,25,.78);padding:3px 7px;border-radius:2px}
+.a-card:hover{transform:translateY(-4px)}
+.a-cover{border-bottom:3px double var(--line-strong)}
+.score-chip{background:var(--cinnabar);color:#faf6ea;border-color:var(--cinnabar-deep);border-radius:2px;transform:rotate(2deg)}
+.a-body h3{font-family:var(--display);font-size:16.5px}
+.k-card{border-radius:2px;background-color:#faf6ea;background-image:linear-gradient(rgba(52,71,79,.06) 1px,transparent 1px);background-size:100% 26px;border-left-width:5px}
+.k-card::before{color:rgba(85,64,26,.5)}
+.search-page :deep(.el-empty){border:1.5px dashed var(--line-strong);border-radius:3px;background-color:#faf6ea;background-image:radial-gradient(circle at 50% 42%,transparent 58px,rgba(61,81,56,.14) 59px,transparent 60px),radial-gradient(circle at 50% 42%,transparent 92px,rgba(143,106,44,.16) 93px,transparent 94px),radial-gradient(circle at 50% 42%,transparent 128px,rgba(52,71,79,.13) 129px,transparent 130px);padding:34px 16px}
+.search-page :deep(.el-empty__description p){font-family:var(--serif);color:var(--muted);letter-spacing:.06em}
+@media(max-width:640px){.big-search{padding:10px}.search-btn{flex:1}.sh-item{min-height:52px}}
+@media(prefers-reduced-motion:reduce){.sh-item,.a-card,.a-cover img,.search-btn{transition:none}.sh-item:hover,.a-card:hover,.search-btn:hover{transform:none}.search-btn:active::after{animation:none}}
+
 </style>

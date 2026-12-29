@@ -81,6 +81,9 @@ public class AiGenerationService {
                 ? log.getModifiedContent() : log.getOutputContent();
         try {
             JsonNode array = objectMapper.readTree(extractJsonArray(json));
+            if (array == null || !array.isArray()) {
+                throw new BusinessException("未解析到有效题目");
+            }
             int count = 0;
             for (JsonNode node : array) {
                 Question q = new Question();
@@ -115,6 +118,9 @@ public class AiGenerationService {
         String content = log.getModifiedContent() != null && !log.getModifiedContent().isBlank()
                 ? log.getModifiedContent() : log.getOutputContent();
 
+        if (content == null || content.isBlank()) {
+            throw new BusinessException("生成内容为空，无法发布");
+        }
         Article article = new Article();
         article.setTitle(title);
         article.setSummary(content.length() > 100 ? content.substring(0, 100) : content);
@@ -141,6 +147,9 @@ public class AiGenerationService {
     }
 
     private String extractJsonArray(String text) {
+        if (text == null || text.isBlank()) {
+            throw new BusinessException("AI输出不含JSON数组");
+        }
         int start = text.indexOf('[');
         int end = text.lastIndexOf(']');
         if (start < 0 || end <= start) {

@@ -61,6 +61,8 @@ python app.py                          # 默认监听 127.0.0.1:5000
 ```
 
 `faiss_index/vectors.npz` 是唯一数据源，缺失时服务以空索引启动。
+`requirements.txt` 同时覆盖 `ingest_knowledge.py` / `test_retrieval.py` 的依赖（pymysql、requests）；
+两个脚本另需环境变量 `DB_PASSWORD`，且 Embedding Key 优先读 `DASHSCOPE_API_KEY`、否则读 `backend/config/application-local.yml`。
 
 ### 4. 启动后端
 
@@ -136,6 +138,7 @@ INTERNAL_TOKEN=xxx python .workbuddy/tests/perf_test.py   # 性能/并发
 cd backend && mvn -o test                  # 单测 24 项
 ```
 
+两个脚本位于 `.workbuddy/`（已被 .gitignore 忽略，克隆仓库不含，属本地 QA 产物）。
 两个脚本都支持 `BB_BASE` 指定目标地址，可直接打 nginx 入口以同时验证反代与限流。注意：两次连跑黑盒会触发登录 IP 限流（同一 IP 60 秒内多次失败登录），属预期，间隔 1 分钟再跑。
 
 ## 已知简化点

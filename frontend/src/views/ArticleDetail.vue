@@ -1,5 +1,6 @@
 <template>
   <div class="detail-page page-container" v-if="article">
+    <div class="read-progress" aria-hidden="true"><span></span></div>
     <article class="main-card fx-card" v-gather="{ dir: 'up', fx: 'zoom', delay: 60 }">
       <div class="cat-chip" v-if="article.categoryName">{{ article.categoryName }}</div>
       <h1 class="title font-display">
@@ -21,7 +22,7 @@
         </span>
       </div>
       <div class="cover" v-if="article.coverImage">
-        <el-image :src="article.coverImage" fit="cover" class="cover-img" />
+        <el-image :src="article.coverImage" :alt="article.title" fit="cover" class="cover-img" />
         <span class="cover-veil sig-curtain" aria-hidden="true"></span>
       </div>
       <!-- eslint-disable-next-line vue/no-v-html -- 正文已经 DOMPurify.sanitize 消毒（USE_PROFILES: html） -->
@@ -99,7 +100,7 @@
         <router-link v-for="(r, i) in related" :key="r.id" :to="`/article/${r.id}`" class="r-item fx-card"
           v-gather="{ dir: i % 2 ? 'right' : 'left', fx: 'fly', delay: 100 + i * 60 }">
           <div class="r-cover">
-            <img v-if="r.coverImage" :src="r.coverImage" :alt="r.title" loading="lazy" />
+            <img v-if="r.coverImage" :src="r.coverImage" :alt="r.title" loading="lazy" decoding="async" />
           </div>
           <div class="r-body">
             <h4>{{ r.title }}</h4>
@@ -126,18 +127,24 @@
       </template>
     </el-dialog>
   </div>
+  <div v-else-if="loadError" class="detail-page page-container">
+    <el-empty description="这篇文章暂时取不到，可能已下架或网络不畅" :image-size="110">
+      <el-button type="primary" round @click="load">重新加载</el-button>
+      <el-button round @click="$router.push('/articles')">回档案列表</el-button>
+    </el-empty>
+  </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus/es/components/message/index'
-import html2canvas from 'html2canvas'
 import DOMPurify from 'dompurify'
 import { articleDetail, articleLike, articleFavorite, commentList, commentCreate, shareCreate, shareSaveImage, relatedArticles, articleHighlight } from '../api'
 
 const route = useRoute()
 const article = ref(null)
+const loadError = ref(false)
 const comments = ref([])
 const comment = ref('')
 const shareDialog = ref(false)
@@ -166,8 +173,14 @@ const sanitizedContent = computed(() => {
 })
 
 const load = async () => {
-  article.value = await articleDetail(route.params.id)
-  comments.value = await commentList(route.params.id)
+  try {
+    article.value = await articleDetail(route.params.id)
+    loadError.value = false
+  } catch {
+    loadError.value = true
+    return
+  }
+  try { comments.value = await commentList(route.params.id) } catch { comments.value = [] }
   // 相关文章推荐（语义相似度），失败静默
   relatedArticles(route.params.id, 4).then((d) => { related.value = d || [] }).catch(() => {})
 }
@@ -191,6 +204,7 @@ const openShare = async () => {
 
 const downloadCard = async () => {
   if (!cardRef.value) return
+  const { default: html2canvas } = await import('html2canvas') /* 只在点下载时加载 */
   const canvas = await html2canvas(cardRef.value)
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
   if (!blob) return ElMessage.error('生成图片失败，请重试')
@@ -404,4 +418,44 @@ onMounted(load)
   .main-card { padding: 24px 20px; }
   .actions { flex-wrap: wrap; }
 }
+
+/* ===== 重设计：长卷阅读 ===== */
+.read-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:60;background:rgba(33,31,25,.12);pointer-events:none}
+.read-progress span{display:block;height:100%;background:linear-gradient(90deg,var(--green-deep),var(--gold),var(--cinnabar));transform-origin:0 50%;transform:scaleX(.04)}
+@supports (animation-timeline:scroll()){
+  .read-progress span{animation:read-grow linear both;animation-timeline:scroll(root);transform:scaleX(0)}
+  @keyframes read-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+}
+.main-card{border-radius:3px;background-color:#faf6ea;box-shadow:0 18px 36px -24px rgba(33,31,25,.5),inset 0 0 0 5px #faf6ea,inset 0 0 0 6px var(--line-light);padding:30px 38px}
+.cat-chip{background:var(--cinnabar);color:#faf6ea;border-color:var(--cinnabar-deep);border-radius:2px;transform:rotate(-1.5deg);box-shadow:inset 0 0 0 1.5px #faf6ea;letter-spacing:.24em}
+.title{font-family:var(--display);letter-spacing:.01em;text-wrap:balance}
+.meta{border-bottom:3px double var(--ink);color:var(--muted)}
+.cover{border:1px solid var(--line-strong);border-radius:2px;box-shadow:inset 0 0 0 5px #faf6ea}
+.content{font-family:var(--serif);font-size:16px;line-height:2.05;letter-spacing:.01em;counter-reset:sechead}
+.content :deep(p){margin:0 0 1.15em;text-align:justify}
+.content :deep(p:first-of-type)::first-letter{font-family:var(--callig);font-size:3.1em;line-height:1;float:left;padding:6px 10px 0 0;color:var(--cinnabar-deep)}
+.content :deep(h2),.content :deep(h3){counter-increment:sechead;margin:1.6em 0 .7em;padding-bottom:.35em;border-bottom:1px solid var(--line);color:var(--green-deep)}
+.content :deep(h2)::before,.content :deep(h3)::before{content:counter(sechead,decimal-leading-zero)" · ";font-family:var(--mono);font-size:.62em;color:var(--gold-ink);letter-spacing:.1em;vertical-align:.35em}
+.content :deep(a){color:var(--qing-deep);text-decoration-color:var(--gold);text-underline-offset:3px}
+.content :deep(blockquote){position:relative;margin:1.4em 0 1.4em 18px;padding:14px 20px 14px 52px;background:linear-gradient(90deg,rgba(241,230,203,.75),rgba(241,230,203,.25));border-left:3px solid var(--gold);color:var(--ink-3);font-size:.95em}
+.content :deep(blockquote)::before{content:"批";position:absolute;left:12px;top:12px;width:26px;height:26px;display:grid;place-items:center;background:var(--cinnabar);color:#faf6ea;font-family:var(--callig);font-size:15px;border-radius:3px;transform:rotate(-3deg);box-shadow:inset 0 0 0 1.5px #faf6ea,inset 0 0 0 3px var(--cinnabar)}
+.content :deep(ul),.content :deep(ol){padding-left:1.4em}
+.content :deep(li){margin:.35em 0}
+.content :deep(table){width:100%;border-collapse:collapse;font-size:.92em}
+.content :deep(th),.content :deep(td){border:1px solid var(--line-strong);padding:8px 10px}
+.content :deep(th){background:var(--green-soft);color:var(--green-ink)}
+.hl-card{border-left:4px solid var(--gold);border-radius:2px;background:linear-gradient(90deg,rgba(241,230,203,.65),#faf6ea 55%)}
+.hl-btn,.hl-f-chip{min-height:44px}
+.act-btn{min-height:46px;border-radius:3px}
+.comment-card,.related-card{border-radius:3px;background:#faf6ea;box-shadow:0 14px 28px -22px rgba(33,31,25,.5),inset 0 0 0 5px #faf6ea,inset 0 0 0 6px var(--line-light)}
+.c-title,.r-title{border-bottom:3px double var(--ink);padding-bottom:10px}
+.c-title::before,.r-title::before{content:"";display:inline-block;width:9px;height:9px;margin-right:10px;background:var(--cinnabar);transform:rotate(45deg);vertical-align:2px}
+.comment{position:relative;padding:16px 0 16px 14px;border-left:2px solid var(--gold-soft)}
+.c-avatar{background:var(--cinnabar);border-radius:3px;transform:rotate(-2deg);box-shadow:inset 0 0 0 1.5px #faf6ea;font-family:var(--serif)}
+.c-content{font-family:var(--serif);font-size:14.5px}
+.r-item{border-radius:2px;transition:transform .3s var(--ease-out),opacity .3s var(--ease-out)}
+.r-item:hover{transform:translateY(-4px)}
+@media(max-width:640px){.main-card{padding:22px 18px}.comment-card,.related-card{padding:20px 16px}.content{font-size:15.5px}.content :deep(blockquote){margin-left:0;padding-left:48px}}
+@media(prefers-reduced-motion:reduce){.read-progress span{animation:none;transform:scaleX(.04)}.r-item,.cover :deep(img){transition:none}.r-item:hover{transform:none}}
+
 </style>

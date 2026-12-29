@@ -1,6 +1,7 @@
 package com.conghua.rice.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.conghua.rice.client.EmbeddingClient;
 import com.conghua.rice.client.RetrievalServiceClient;
@@ -51,9 +52,6 @@ public class KbService {
 
     @Value("${app.upload-dir}")
     private String uploadDir;
-
-    @Value("${retrieval.top-k}")
-    private int topK;
 
     public void upload(MultipartFile file, String title, String sourceUnit, String sourceUrl) {
         if (file == null || file.isEmpty()) {
@@ -243,10 +241,10 @@ public class KbService {
         }
         try {
             retrievalServiceClient.remove(chunks.stream().map(KbChunk::getId).toList());
-            for (KbChunk c : chunks) {
-                c.setIsValid(1);
-                kbChunkMapper.updateById(c);
-            }
+            // 单条批量 UPDATE 替代逐切片 updateById
+            kbChunkMapper.update(null, new LambdaUpdateWrapper<KbChunk>()
+                    .eq(KbChunk::getDocumentId, id).set(KbChunk::getIsValid, 1));
+            chunks.forEach(c -> c.setIsValid(1));
             retrievalServiceClient.add(embedChunks(chunks));
             doc.setChunkCount(chunks.size());
             doc.setStatus(1);
@@ -269,18 +267,16 @@ public class KbService {
 
     private List<Long> validChunkIds(Long documentId) {
         return kbChunkMapper.selectList(new LambdaQueryWrapper<KbChunk>()
+                        .select(KbChunk::getId)
                         .eq(KbChunk::getDocumentId, documentId)
                         .eq(KbChunk::getIsValid, 1))
                 .stream().map(KbChunk::getId).toList();
     }
 
     private void invalidateChunks(Long documentId) {
-        List<KbChunk> chunks = kbChunkMapper.selectList(new LambdaQueryWrapper<KbChunk>()
-                .eq(KbChunk::getDocumentId, documentId));
-        for (KbChunk c : chunks) {
-            c.setIsValid(0);
-            kbChunkMapper.updateById(c);
-        }
+        // 单条批量 UPDATE 替代先全查再逐行 updateById
+        kbChunkMapper.update(null, new LambdaUpdateWrapper<KbChunk>()
+                .eq(KbChunk::getDocumentId, documentId).set(KbChunk::getIsValid, 0));
     }
 
     /**
@@ -293,6 +289,9 @@ public class KbService {
             List<KbChunk> slice = chunks.subList(i, Math.min(i + EMBED_BATCH, chunks.size()));
             List<List<Double>> vectors = embeddingClient.embedAll(
                     slice.stream().map(KbChunk::getContent).toList());
+            if (vectors == null || vectors.size() != slice.size()) {
+                throw new IllegalStateException("向量化返回条数不一致");
+            }
             for (int j = 0; j < slice.size(); j++) {
                 items.add(new VectorItem(slice.get(j).getId(), vectors.get(j)));
             }

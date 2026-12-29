@@ -1,6 +1,7 @@
 package com.conghua.rice.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.conghua.rice.common.BusinessException;
@@ -33,7 +34,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -69,7 +69,10 @@ public class ArticleService {
             throw new BusinessException(404, "文章不存在或已下架");
         }
         article.setViewCount((article.getViewCount() == null ? 0 : article.getViewCount()) + 1);
-        articleMapper.updateById(article);
+        // 原子自增而非整行 updateById：并发阅读时不覆盖点赞/收藏计数，也不丢阅读量
+        articleMapper.update(null, new LambdaUpdateWrapper<Article>()
+                .eq(Article::getId, id)
+                .setSql("view_count = COALESCE(view_count, 0) + 1"));
         return ArticleVO.from(article, categoryName(article.getCategoryId()), authorName(article.getAuthorId()));
     }
 
@@ -124,13 +127,10 @@ public class ArticleService {
                 .eq(LikeFavorite::getUserId, userId)
                 .eq(LikeFavorite::getArticleId, articleId)
                 .eq(LikeFavorite::getType, type));
+        int delta;
         if (existing != null) {
             likeFavoriteMapper.deleteById(existing.getId());
-            if (type == 1) {
-                article.setLikeCount(Math.max(0, (article.getLikeCount() == null ? 0 : article.getLikeCount()) - 1));
-            } else {
-                article.setFavoriteCount(Math.max(0, (article.getFavoriteCount() == null ? 0 : article.getFavoriteCount()) - 1));
-            }
+            delta = -1;
         } else {
             LikeFavorite lf = new LikeFavorite();
             lf.setUserId(userId);
@@ -146,13 +146,13 @@ public class ArticleService {
                         type == 1 ? "点赞" : "收藏", articleId, userId);
                 return;
             }
-            if (type == 1) {
-                article.setLikeCount((article.getLikeCount() == null ? 0 : article.getLikeCount()) + 1);
-            } else {
-                article.setFavoriteCount((article.getFavoriteCount() == null ? 0 : article.getFavoriteCount()) + 1);
-            }
+            delta = 1;
         }
-        articleMapper.updateById(article);
+        // 原子增减计数：整行 updateById 在并发点赞/阅读时会互相覆盖计数
+        String column = type == 1 ? "like_count" : "favorite_count";
+        articleMapper.update(null, new LambdaUpdateWrapper<Article>()
+                .eq(Article::getId, articleId)
+                .setSql(column + " = GREATEST(0, COALESCE(" + column + ", 0) + " + delta + ")"));
         evictArticleCache(articleId);
     }
 
@@ -166,14 +166,19 @@ public class ArticleService {
         List<ArticleCategory> cats = categoryMapper.selectList(new LambdaQueryWrapper<ArticleCategory>()
                 .eq(ArticleCategory::getStatus, 1)
                 .orderByAsc(ArticleCategory::getSort));
+        // 一次查询后内存聚合，替代逐分类 selectCount（N+1）；只取 category_id 一列
+        Map<Long, Long> counts = new HashMap<>();
+        for (Article a : articleMapper.selectList(new LambdaQueryWrapper<Article>()
+                .select(Article::getCategoryId).eq(Article::getStatus, 1))) {
+            if (a.getCategoryId() != null) {
+                counts.merge(a.getCategoryId(), 1L, Long::sum);
+            }
+        }
         List<Map<String, Object>> result = new ArrayList<>();
         for (ArticleCategory cat : cats) {
-            long count = articleMapper.selectCount(new LambdaQueryWrapper<Article>()
-                    .eq(Article::getCategoryId, cat.getId())
-                    .eq(Article::getStatus, 1));
             Map<String, Object> m = new HashMap<>();
             m.put("name", cat.getName());
-            m.put("value", count);
+            m.put("value", counts.getOrDefault(cat.getId(), 0L));
             result.add(m);
         }
         return result;
@@ -296,8 +301,13 @@ public class ArticleService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        return categoryMapper.selectBatchIds(ids).stream()
-                .collect(Collectors.toMap(ArticleCategory::getId, ArticleCategory::getName));
+        // 手工 put 而非 Collectors.toMap：分类名可为 null，toMap 对 null 值抛 NPE
+        Map<Long, String> map = new HashMap<>();
+        for (ArticleCategory c : categoryMapper.selectList(new LambdaQueryWrapper<ArticleCategory>()
+                .select(ArticleCategory::getId, ArticleCategory::getName).in(ArticleCategory::getId, ids))) {
+            map.put(c.getId(), c.getName());
+        }
+        return map;
     }
 
     /** 批量查作者名：一次 IN 查询替代 N 次 selectById（修复列表页 N+1） */
@@ -310,9 +320,12 @@ public class ArticleService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        return userMapper.selectBatchIds(ids).stream()
-                .collect(Collectors.toMap(User::getId,
-                        u -> u.getNickname() != null ? u.getNickname() : u.getUsername()));
+        Map<Long, String> map = new HashMap<>();
+        for (User u : userMapper.selectList(new LambdaQueryWrapper<User>()
+                .select(User::getId, User::getNickname, User::getUsername).in(User::getId, ids))) {
+            map.put(u.getId(), u.getNickname() != null ? u.getNickname() : u.getUsername());
+        }
+        return map;
     }
 
     private String categoryName(Long id) {

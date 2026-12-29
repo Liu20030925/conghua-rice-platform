@@ -62,7 +62,9 @@ public class GraphService {
 
         // 1 分类节点
         List<ArticleCategory> categories = categoryMapper.selectList(
-                new LambdaQueryWrapper<ArticleCategory>().eq(ArticleCategory::getStatus, 1));
+                new LambdaQueryWrapper<ArticleCategory>()
+                        .select(ArticleCategory::getId, ArticleCategory::getName)
+                        .eq(ArticleCategory::getStatus, 1));
         Map<Long, String> catName = new HashMap<>();
         for (ArticleCategory c : categories) {
             catName.put(c.getId(), c.getName());
@@ -72,6 +74,8 @@ public class GraphService {
 
         // 2 文章节点（热门优先）
         List<Article> articles = articleMapper.selectList(new LambdaQueryWrapper<Article>()
+                .select(Article::getId, Article::getTitle, Article::getSummary, Article::getContent,
+                        Article::getCategoryId, Article::getViewCount)
                 .eq(Article::getStatus, 1)
                 .orderByDesc(Article::getViewCount)
                 .last("limit " + MAX_ARTICLES));
@@ -92,8 +96,9 @@ public class GraphService {
         }
 
         // 3 知识点节点（题目标签聚合，按出现次数排序）
+        // 只取标签一列聚合，避免把题干/选项/答案全表拉进内存
         List<Question> questions = questionMapper.selectList(new LambdaQueryWrapper<Question>()
-                .eq(Question::getStatus, 1));
+                .select(Question::getKnowledgeTag).eq(Question::getStatus, 1));
         Map<String, Integer> tagCount = new LinkedHashMap<>();
         for (Question q : questions) {
             String tag = q.getKnowledgeTag();

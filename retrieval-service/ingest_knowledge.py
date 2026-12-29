@@ -1,7 +1,7 @@
 """从化香米知识科普平台 - 知识库批量摄入脚本
 
 将 knowledge/ 目录下的 Markdown 文档切片、写入 kb_document/kb_chunk 表，
-调用 DashScope text-embedding-v4 生成向量，重建 FAISS 索引数据（vectors.json）。
+调用 DashScope text-embedding-v4 生成向量，重建 FAISS 索引数据（vectors.npz）。
 
 用法：
   .venv/Scripts/python.exe ingest_knowledge.py            # 全量摄入 knowledge/ 下文档
@@ -25,7 +25,8 @@ import numpy as np
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 KNOWLEDGE_DIR = os.path.join(BASE_DIR, "knowledge")
 INDEX_DIR = os.path.join(BASE_DIR, "faiss_index")
-VECTORS_FILE = os.path.join(INDEX_DIR, "vectors.json")
+VECTORS_FILE = os.path.join(INDEX_DIR, "vectors.json")  # 旧格式,仅 npz 缺失时回退读取
+VECTORS_NPZ = os.path.join(INDEX_DIR, "vectors.npz")
 INDEX_FILE = os.path.join(INDEX_DIR, "index.faiss")
 
 DB_PASSWORD = os.getenv("DB_PASSWORD")
@@ -33,7 +34,8 @@ if not DB_PASSWORD:
     raise SystemExit("DB_PASSWORD 未配置：请先设置环境变量，勿把数据库口令写进脚本")
 DB_CONF = dict(host="127.0.0.1", port=3306, user="root",
                password=DB_PASSWORD,
-               database="conghua_rice", charset="utf8mb4")
+               database="conghua_rice", charset="utf8mb4",
+               connect_timeout=10, read_timeout=30, write_timeout=30)
 
 # 与 application-local.yml 保持一致；优先读环境变量
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
@@ -100,7 +102,7 @@ def get_api_key() -> str:
                 m = re.match(r"\s*api-key:\s*(\S+)", line)
                 if m:
                     return m.group(1)
-    except FileNotFoundError:
+    except OSError:
         pass
     raise RuntimeError("未找到 API Key：请设置 DASHSCOPE_API_KEY 环境变量")
 
@@ -111,12 +113,24 @@ def embed_texts(texts: list, api_key: str) -> list:
     url = LLM_BASE_URL.rstrip("/") + "/embeddings"
     for i in range(0, len(texts), 10):
         batch = texts[i:i + 10]
-        resp = requests.post(url, headers={"Authorization": f"Bearer {api_key}"},
-                             json={"model": EMBED_MODEL, "input": batch}, timeout=60)
-        resp.raise_for_status()
-        data = resp.json()["data"]
+        try:
+            resp = requests.post(url, headers={"Authorization": f"Bearer {api_key}"},
+                                 json={"model": EMBED_MODEL, "input": batch}, timeout=60)
+            resp.raise_for_status()
+            data = resp.json()["data"]
+        except requests.RequestException as e:
+            raise RuntimeError(f"Embedding 接口请求失败（{url}）: {e}") from e
+        except (ValueError, KeyError, TypeError) as e:
+            raise RuntimeError(f"Embedding 接口响应格式异常: {e}") from e
+        if not isinstance(data, list) or len(data) != len(batch):
+            raise RuntimeError(
+                f"Embedding 返回条数不符: 期望 {len(batch)}, 实际 {len(data) if isinstance(data, list) else type(data).__name__}")
         data.sort(key=lambda d: d["index"])
-        vectors.extend(d["embedding"] for d in data)
+        for d in data:
+            emb = d.get("embedding") if isinstance(d, dict) else None
+            if not isinstance(emb, list) or len(emb) != 1024:
+                raise RuntimeError("Embedding 向量维度不符: 期望 1024")
+            vectors.append(emb)
         print(f"  embedded {min(i + 10, len(texts))}/{len(texts)}")
     return vectors
 
@@ -140,10 +154,27 @@ def parse_doc(path: str):
 def main():
     api_key = get_api_key()
     conn = pymysql.connect(**DB_CONF)
+    try:
+        _run(conn, api_key)
+    except Exception:
+        # 中途失败回滚未提交事务,避免半成品文档/切片留在库里
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
+    finally:
+        conn.close()
+
+
+def _run(conn, api_key):
     cur = conn.cursor()
 
     store = {}
-    if os.path.exists(VECTORS_FILE):
+    if os.path.exists(VECTORS_NPZ):
+        with np.load(VECTORS_NPZ) as z:
+            store = {int(i): v.tolist() for i, v in zip(z["ids"], z["vectors"])}
+    elif os.path.exists(VECTORS_FILE):
         with open(VECTORS_FILE, encoding="utf-8") as f:
             raw = json.load(f)
         store = {int(k): v for k, v in raw.items()}
@@ -227,7 +258,7 @@ def main():
     docs = cur.fetchone()[0]
     cur.execute("SELECT COUNT(*) FROM kb_chunk WHERE is_valid=1")
     nchunks = cur.fetchone()[0]
-    conn.close()
+    cur.close()
     print(f"完成：文档 {docs} 篇，有效切片 {nchunks} 条，向量 {len(store)} 条已写入 vectors.npz")
     print("提示：启动 retrieval-service 后索引将自动重建（python app.py）")
 

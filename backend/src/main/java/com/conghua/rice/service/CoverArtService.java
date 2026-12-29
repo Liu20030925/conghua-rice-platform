@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -83,6 +84,7 @@ public class CoverArtService {
     /* ================= AI 生图（真模型） ================= */
 
     /** AI 生图封面：本地模板构造提示词（wanx 服务端 prompt_extend 自动扩写）→ wanx 出图 → 转存 uploads + 记生成日志 */
+    @Transactional(rollbackFor = Exception.class)
     public String assignAiCover(Article a) {
         String prompt = buildImagePrompt(a);
         String url = aiImageClient.generate(prompt, "1024*576");
@@ -133,10 +135,17 @@ public class CoverArtService {
         }
     }
 
-    /** 单独持有短超时的下载器，避免依赖全局 120s 读超时的 RestTemplate */
+    /** 单独持有短超时的下载器，避免依赖全局 120s 读超时的 RestTemplate（无超时会无限挂起占用线程） */
     private static class RestTemplateHolder {
-        final org.springframework.web.client.RestTemplate restTemplate =
-                new org.springframework.web.client.RestTemplate();
+        final org.springframework.web.client.RestTemplate restTemplate = build();
+
+        private static org.springframework.web.client.RestTemplate build() {
+            org.springframework.http.client.SimpleClientHttpRequestFactory factory =
+                    new org.springframework.http.client.SimpleClientHttpRequestFactory();
+            factory.setConnectTimeout(5000);
+            factory.setReadTimeout(30000);
+            return new org.springframework.web.client.RestTemplate(factory);
+        }
     }
 
     /* ================= SVG 绘制 ================= */
@@ -226,7 +235,7 @@ public class CoverArtService {
         sb.append("</g>");
 
         // 竖排标题（右侧，自上而下、列从右往左），serif 字族
-        appendVerticalTitle(sb, a.getTitle(), W, H);
+        appendVerticalTitle(sb, a.getTitle(), W);
 
         // 印章：红底分类印
         String cat = categoryName(a.getCategoryId());
@@ -257,7 +266,7 @@ public class CoverArtService {
     }
 
     /** 竖排标题：数字转汉字、剔除竖排不利标点，每列最多 8 字，最多 3 列（超出省略） */
-    private void appendVerticalTitle(StringBuilder sb, String title, int W, int H) {
+    private void appendVerticalTitle(StringBuilder sb, String title, int W) {
         String t = title.replaceAll("\\s+", "");
         StringBuilder cleaned = new StringBuilder();
         for (char ch : t.toCharArray()) {

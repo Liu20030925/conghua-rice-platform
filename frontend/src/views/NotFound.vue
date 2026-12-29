@@ -1,5 +1,12 @@
 <template>
   <div class="notfound">
+    <svg class="ridge-scene" viewBox="0 0 560 190" aria-hidden="true" focusable="false">
+      <path class="ridge-far" d="M0 62C90 40 170 78 270 58S450 34 560 56V190H0Z" />
+      <path class="ridge-near" d="M0 118C110 92 210 132 330 108S480 92 560 110V190H0Z" />
+      <path class="ridge-path" d="M268 190C282 158 246 146 266 124C282 106 258 96 272 78" />
+      <g class="ridge-stalks"><path d="M96 150c-2-26-6-44-14-60M96 150c2-24 8-40 18-54M462 146c-2-24-6-40-14-56M462 146c3-22 9-36 18-48" /></g>
+      <circle class="ridge-sun" cx="452" cy="42" r="17" />
+    </svg>
     <div class="ink-mark" aria-hidden="true">404</div>
     <h1 class="font-display">这一页还没有长出稻子</h1>
     <p>链接可能已失效，或地址输入有误。</p>
@@ -43,4 +50,22 @@ p { color: var(--muted); font-family: var(--serif); }
   border-radius: 2px; font-size: 14px; transition: background-color var(--dur-hover), border-color var(--dur-hover), color var(--dur-hover);
 }
 .ghost-btn:hover { border-color: var(--ink); color: var(--ink); }
+
+/* ===== 迷途田埂（重设计追加） ===== */
+.notfound{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(180deg,var(--paper) 0%,#eef0df 55%,var(--green-soft) 100%)}
+.ridge-scene{position:absolute;left:50%;bottom:0;z-index:-1;width:min(920px,160vw);transform:translateX(-50%);pointer-events:none}
+.ridge-far{fill:rgba(52,71,79,.16)}
+.ridge-near{fill:rgba(61,81,56,.2)}
+.ridge-path{fill:none;stroke:var(--paper-warm);stroke-width:15;stroke-linecap:round;opacity:.85}
+.ridge-stalks path{fill:none;stroke:var(--green-deep);stroke-width:3;stroke-linecap:round;opacity:.55}
+.ridge-sun{fill:rgba(166,51,31,.72)}
+.ink-mark{opacity:.85;-webkit-text-stroke:2px var(--gold-ink);text-shadow:0 2px 0 rgba(253,250,241,.9)}
+@keyframes nf-ink{0%{opacity:0;transform:translateY(4px) scale(.98)}100%{opacity:.85;transform:none}}
+h1{font-size:clamp(24px,4vw,34px);text-shadow:0 1px 0 rgba(253,250,241,.95)}
+p{color:var(--ink-3);font-size:15px;background:rgba(250,246,234,.72);padding:2px 12px}
+.ink-btn,.ghost-btn{display:inline-flex;align-items:center;min-height:48px;padding:10px 26px;font-weight:600;background:rgba(253,250,241,.92)}
+.ghost-btn{color:var(--ink-2);border-color:var(--ink-3)}
+.ink-btn:focus-visible,.ghost-btn:focus-visible{outline:2px solid var(--cinnabar);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.ink-mark{animation:none}}
+
 </style>

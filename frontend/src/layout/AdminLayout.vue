@@ -55,10 +55,9 @@
       </aside>
 
       <main class="main">
+        <!-- 后台主打高效：无路由过渡，页面即时切换 -->
         <router-view v-slot="{ Component }">
-          <transition name="admin-page" mode="out-in">
-            <component :is="Component" />
-          </transition>
+          <component :is="Component" :key="$route.path" />
         </router-view>
       </main>
     </div>
@@ -183,7 +182,7 @@ const onCommand = async (cmd) => {
   flex-shrink: 0; font-weight: 400;
 }
 /* 页题左侧朱砂方点 */
-.page-title::before { content: ""; width: 6px; height: 6px; background: var(--cinnabar); flex: none; animation: sig-dot .5s var(--ease-out) .1s both; }
+.page-title::before { content: ""; width: 6px; height: 6px; background: var(--cinnabar); flex: none; }
 .tb-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
 .tb-btn {
   display: inline-flex; align-items: center; gap: 6px;
@@ -249,10 +248,7 @@ const onCommand = async (cmd) => {
   overflow-y: auto;
 }
 
-/* 路由过渡（轻 fly-up，符合管理端"只走路由级过渡"要求） */
-.admin-page-enter-active, .admin-page-leave-active { transition: opacity .18s ease, transform .18s ease; }
-.admin-page-enter-from { opacity: 0; transform: translateY(8px); }
-.admin-page-leave-to { opacity: 0; transform: translateY(-4px); }
+/* 后台无换页过渡：不设 enter/leave 动画，内容直接呈现 */
 
 /* 统一卡片观感：宣纸直角 + 淡墨线 + 柔墨影 */
 .main :deep(.el-card) {
@@ -285,4 +281,16 @@ const onCommand = async (cmd) => {
   .page-title { display: none; }
   .main :deep(.el-dialog) { width: calc(100% - 32px) !important; margin-top: 8vh !important; }
 }
+
+/* v8 后台 · 仓房账册：深墨侧栏、金线、账册行 */
+.aside { background: linear-gradient(180deg, #1c241e, #141a17 70%); }
+.aside .group-label { color: rgba(227,200,148,.72); letter-spacing: .3em; }
+.aside .menu-item { color: rgba(250,246,234,.82); min-height: 44px; border-left: 3px solid transparent; transition: background-color .3s ease, color .3s ease, border-color .3s ease, transform .3s var(--ease-page); }
+.aside .menu-item:hover { background: rgba(250,246,234,.07); color: #fdfaf1; transform: translateX(3px); }
+.aside .menu-item.active { background: linear-gradient(90deg, rgba(166,51,31,.32), rgba(166,51,31,.06)); border-left-color: var(--cinnabar); color: #fff7e8; }
+.aside-foot { color: rgba(250,246,234,.55); }
+.topbar { border-bottom: 2px solid var(--ink); box-shadow: 0 1px 0 rgba(143,106,44,.5); }
+/* 后台无页内级联入场：列表/表格即时呈现 */
+.main > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .aside .menu-item { transition: none; } .aside .menu-item:hover { transform: none; } .main > * { animation: none; } }
 </style>
