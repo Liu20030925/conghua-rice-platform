@@ -187,9 +187,17 @@ public class QaService {
         if (usable.isEmpty()) {
             return ctx;
         }
+        // 批量取文档（只取引用所需列），替代逐文档 selectById；保持切片出现顺序
+        Map<Long, KbDocument> found = new LinkedHashMap<>();
+        List<Long> docIds = usable.stream().map(KbChunk::getDocumentId).distinct().toList();
+        for (KbDocument d : kbDocumentMapper.selectList(new LambdaQueryWrapper<KbDocument>()
+                .select(KbDocument::getId, KbDocument::getTitle, KbDocument::getSourceUnit, KbDocument::getSourceUrl)
+                .in(KbDocument::getId, docIds))) {
+            found.put(d.getId(), d);
+        }
         Map<Long, KbDocument> docMap = new LinkedHashMap<>();
-        for (KbChunk c : usable) {
-            docMap.putIfAbsent(c.getDocumentId(), kbDocumentMapper.selectById(c.getDocumentId()));
+        for (Long docId : docIds) {
+            docMap.put(docId, found.get(docId));
         }
 
         StringBuilder sb = new StringBuilder();

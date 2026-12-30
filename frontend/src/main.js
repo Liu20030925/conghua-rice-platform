@@ -9,7 +9,7 @@ import App from './App.vue'
 import router from './router'
 import { vReveal } from './directives/reveal'
 import { vGather } from './directives/gather'
-import { vInk, installInkEffects } from './directives/ink'
+import { installInkEffects } from './directives/ink'
 import { vFit } from './directives/fit'
 
 const app = createApp(App)
@@ -19,7 +19,6 @@ app.use(router)
 app.directive('loading', ElLoading.directive)
 app.directive('reveal', vReveal)
 app.directive('gather', vGather)
-app.directive('ink', vInk)
 app.directive('fit', vFit)
 app.mount('#app')
 installInkEffects()

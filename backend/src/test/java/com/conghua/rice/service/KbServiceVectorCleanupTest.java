@@ -7,6 +7,10 @@ import com.conghua.rice.entity.KbChunk;
 import com.conghua.rice.entity.KbDocument;
 import com.conghua.rice.mapper.KbChunkMapper;
 import com.conghua.rice.mapper.KbDocumentMapper;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,6 +44,14 @@ class KbServiceVectorCleanupTest {
     private StringRedisTemplate redisTemplate;
     private SetOperations<String, String> setOps;
     private KbService kbService;
+
+    @BeforeAll
+    static void initTableInfo() {
+        // mock 单测不走 Spring 初始化，LambdaQueryWrapper 需要手动注册实体 TableInfo
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, KbChunk.class);
+        TableInfoHelper.initTableInfo(assistant, KbDocument.class);
+    }
 
     @BeforeEach
     @SuppressWarnings("unchecked")

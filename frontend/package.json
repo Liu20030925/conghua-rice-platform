@@ -10,7 +10,6 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "animejs": "^4.5.0",
     "axios": "^1.7.7",
     "dompurify": "^3.4.17",
     "echarts": "^6.1.0",

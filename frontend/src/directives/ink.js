@@ -1,6 +1,6 @@
 // 墨迹交互：点击落墨 + 按压微陷 + 输入晕墨
 // 由 installInkEffects() 全局挂载，无需逐页改造；
-// 另导出 vInk 指令，供需要自定义墨晕的元素使用。
+// 另导出 ink 指令，供需要自定义墨晕的元素使用。
 const INTERACTIVE = [
   'button',
   'a',
@@ -90,20 +90,3 @@ export function installInkEffects() {
   document.addEventListener('focusout', onFocusOut, true)
 }
 
-// v-ink：在元素中心落一团墨（不传坐标时使用元素中心）
-export const vInk = {
-  mounted(el, binding) {
-    el.__inkHandler = (event) => {
-      const rect = el.getBoundingClientRect()
-      const opts = (binding && binding.value) || {}
-      const x = opts.center === false ? event.clientX : rect.left + rect.width / 2
-      const y = opts.center === false ? event.clientY : rect.top + rect.height / 2
-      dropInk(x, y, isDark(el))
-    }
-    el.addEventListener('pointerdown', el.__inkHandler, { passive: true })
-  },
-  unmounted(el) {
-    if (el.__inkHandler) el.removeEventListener('pointerdown', el.__inkHandler)
-    delete el.__inkHandler
-  }
-}

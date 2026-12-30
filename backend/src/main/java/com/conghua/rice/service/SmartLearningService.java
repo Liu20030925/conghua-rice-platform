@@ -24,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -39,6 +40,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * 智能学习服务：错题本 AI 讲解 / 自适应出题 / 学习周报 / 文章划重点 / 追问链 / 兴趣词云 / 记忆闪卡
@@ -91,7 +94,7 @@ public class SmartLearningService {
             if (q == null || corrected.contains(q.getId())) {
                 continue;
             }
-            String tag = q.getKnowledgeTag() == null || q.getKnowledgeTag().isBlank() ? "综合知识" : q.getKnowledgeTag();
+            String tag = knowledgeTagOrDefault(q);
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("questionId", q.getId());
             m.put("stem", q.getStem());
@@ -174,7 +177,7 @@ public class SmartLearningService {
                     continue;
                 }
                 answered++;
-                String tag = q.getKnowledgeTag() == null || q.getKnowledgeTag().isBlank() ? "综合知识" : q.getKnowledgeTag();
+                String tag = knowledgeTagOrDefault(q);
                 long[] agg = tagAgg.computeIfAbsent(tag, k -> new long[2]);
                 agg[0]++;
                 if (r.getIsCorrect() != null && r.getIsCorrect() == 1) {
@@ -210,7 +213,8 @@ public class SmartLearningService {
 
         List<Map<String, Object>> questions;
         try {
-            questions = parseJsonList(llmClient.chat(TUTOR_SYSTEM, prompt));
+            questions = parseJsonArray(llmClient.chat(TUTOR_SYSTEM, prompt),
+                    new TypeReference<List<Map<String, Object>>>() {});
         } catch (Exception e) {
             log.warn("自适应出题生成失败: {}", e.getMessage());
             throw new com.conghua.rice.common.BusinessException("AI 出题繁忙，请稍后再试");
@@ -247,7 +251,11 @@ public class SmartLearningService {
         return result;
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> adaptiveGrade(Long userId, String sessionId, List<Map<String, Object>> answers) {
+        if (answers == null || answers.isEmpty()) {
+            throw new com.conghua.rice.common.BusinessException("答题内容不能为空");
+        }
         String cacheKey = RedisKeys.SMART_ADAPTIVE + userId + ":" + sessionId;
         String raw = redisTemplate.opsForValue().get(cacheKey);
         if (raw == null) {
@@ -264,7 +272,15 @@ public class SmartLearningService {
         int totalScore = 0, correctCount = 0;
         List<Map<String, Object>> items = new ArrayList<>();
         for (Map<String, Object> a : answers) {
-            int no = Integer.parseInt(String.valueOf(a.get("no")));
+            if (a == null) {
+                continue;
+            }
+            int no;
+            try {
+                no = Integer.parseInt(String.valueOf(a.get("no")));
+            } catch (NumberFormatException e) {
+                continue;
+            }
             String userAnswer = String.valueOf(a.get("answer"));
             if (no < 1 || no > questions.size()) {
                 continue;
@@ -380,15 +396,11 @@ public class SmartLearningService {
         LocalDate monday = today.minusDays((today.getDayOfWeek().getValue() + 6) % 7L);
         String weekKey = monday.toString();
         String cacheKey = RedisKeys.SMART_WEEKLY + userId + ":" + weekKey;
-        String cached = redisTemplate.opsForValue().get(cacheKey);
-        if (cached != null) {
-            try {
-                return objectMapper.readValue(cached, new TypeReference<>() {
-                });
-            } catch (Exception ignored) {
-            }
-        }
+        return cached(cacheKey, Duration.ofDays(7), new TypeReference<Map<String, Object>>() {
+        }, () -> computeWeekly(userId, today, monday));
+    }
 
+    private Map<String, Object> computeWeekly(Long userId, LocalDate today, LocalDate monday) {
         LocalDateTime weekStart = monday.atStartOfDay();
         List<QuizRecord> weekRecords = quizRecordMapper.selectList(new LambdaQueryWrapper<QuizRecord>()
                 .eq(QuizRecord::getUserId, userId)
@@ -441,10 +453,6 @@ public class SmartLearningService {
         result.put("stats", stats);
         result.put("report", report);
         result.put("fromAi", fromAi);
-        try {
-            redisTemplate.opsForValue().set(cacheKey, objectMapper.writeValueAsString(result), Duration.ofDays(7));
-        } catch (Exception ignored) {
-        }
         return result;
     }
 
@@ -452,14 +460,11 @@ public class SmartLearningService {
 
     public Map<String, Object> highlight(Long articleId) {
         String cacheKey = RedisKeys.SMART_HIGHLIGHT + articleId;
-        String cached = redisTemplate.opsForValue().get(cacheKey);
-        if (cached != null) {
-            try {
-                return objectMapper.readValue(cached, new TypeReference<>() {
-                });
-            } catch (Exception ignored) {
-            }
-        }
+        return cached(cacheKey, Duration.ofHours(24), new TypeReference<Map<String, Object>>() {
+        }, () -> computeHighlight(articleId));
+    }
+
+    private Map<String, Object> computeHighlight(Long articleId) {
         Article a = articleMapper.selectById(articleId);
         if (a == null || a.getStatus() == null || a.getStatus() != 1) {
             throw new com.conghua.rice.common.BusinessException("文章不存在");
@@ -492,10 +497,6 @@ public class SmartLearningService {
             fromAi = false;
         }
         result.put("fromAi", fromAi);
-        try {
-            redisTemplate.opsForValue().set(cacheKey, objectMapper.writeValueAsString(result), Duration.ofHours(24));
-        } catch (Exception ignored) {
-        }
         return result;
     }
 
@@ -510,29 +511,22 @@ public class SmartLearningService {
             kw = kw.substring(0, 80);
         }
         String cacheKey = RedisKeys.SMART_FOLLOWUP + md5(kw);
-        String cached = redisTemplate.opsForValue().get(cacheKey);
-        if (cached != null) {
-            try {
-                return objectMapper.readValue(cached, new TypeReference<>() {
-                });
-            } catch (Exception ignored) {
-            }
-        }
+        String keyword = kw;
+        return cached(cacheKey, Duration.ofHours(6), new TypeReference<List<String>>() {
+        }, (List<String> list) -> !list.isEmpty(), () -> computeFollowups(keyword));
+    }
+
+    private List<String> computeFollowups(String kw) {
         String prompt = "用户刚问了一个香米相关问题：「" + kw + "」\n"
                 + "请生成 3 个用户顺着这个话题最可能继续追问的问题。要求：与原问题有递进关系但不重复，各 20 字以内，"
                 + "严格输出 JSON 数组（不要 markdown 代码块），如 [\"问题1\",\"问题2\",\"问题3\"]。";
         List<String> list;
         try {
-            list = parseStringList(llmClient.chat(TUTOR_SYSTEM, prompt));
+            list = parseJsonArray(llmClient.chat(TUTOR_SYSTEM, prompt),
+                    new TypeReference<List<String>>() {});
         } catch (Exception e) {
             log.warn("追问生成失败: {}", e.getMessage());
             return List.of();
-        }
-        if (!list.isEmpty()) {
-            try {
-                redisTemplate.opsForValue().set(cacheKey, objectMapper.writeValueAsString(list), Duration.ofHours(6));
-            } catch (Exception ignored) {
-            }
         }
         return list;
     }
@@ -588,7 +582,6 @@ public class SmartLearningService {
     // ==================== 7. 记忆闪卡 ====================
 
     public List<Map<String, Object>> flashcards(Long userId) {
-        String dayKey = LocalDate.now().toString();
         // 之前标记"忘了"的卡优先重现
         Set<String> forgot = redisTemplate.opsForSet().members(RedisKeys.SMART_FLASHCARD + userId + ":forgot");
         List<Map<String, Object>> cards = new ArrayList<>();
@@ -620,7 +613,7 @@ public class SmartLearningService {
             m.put("front", q.getStem());
             m.put("back", "答案：" + q.getAnswer()
                     + (q.getAnalysis() == null || q.getAnalysis().isBlank() ? "" : "\n" + q.getAnalysis()));
-            m.put("tag", q.getKnowledgeTag() == null || q.getKnowledgeTag().isBlank() ? "综合知识" : q.getKnowledgeTag());
+            m.put("tag", knowledgeTagOrDefault(q));
             m.put("forgotten", forgot != null && forgot.contains(String.valueOf(q.getId())));
             cards.add(m);
         }
@@ -716,7 +709,7 @@ public class SmartLearningService {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("questionId", qid);
             m.put("stem", q.getStem());
-            m.put("tag", q.getKnowledgeTag() == null || q.getKnowledgeTag().isBlank() ? "综合知识" : q.getKnowledgeTag());
+            m.put("tag", knowledgeTagOrDefault(q));
             m.put("attempts", a[0]);
             m.put("correct", a[1]);
             m.put("accuracy", Math.round(accuracy * 100));
@@ -744,25 +737,45 @@ public class SmartLearningService {
 
     // ==================== 工具 ====================
 
-    @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> parseJsonList(String text) throws Exception {
-        int s = text.indexOf('[');
-        int e = text.lastIndexOf(']');
-        if (s < 0 || e <= s) {
-            throw new IllegalStateException("AI 未返回 JSON 数组");
-        }
-        return objectMapper.readValue(text.substring(s, e + 1), new TypeReference<>() {
-        });
+    /**
+     * JSON 缓存读穿：命中且反序列化成功直接返回（结果为 null 时亦然）；反序列化失败穿透到
+     * loader 重新计算，loader 异常原样上抛且不写缓存；写缓存失败忽略。cacheIf 决定是否写缓存。
+     * mistakeExplain 不走这里：其写缓存失败会触发降级解析，语义不同，故保留内联。
+     */
+    private <T> T cached(String cacheKey, Duration ttl, TypeReference<T> type, Supplier<T> loader) {
+        return cached(cacheKey, ttl, type, result -> true, loader);
     }
 
-    private List<String> parseStringList(String text) throws Exception {
+    private <T> T cached(String cacheKey, Duration ttl, TypeReference<T> type,
+                         Predicate<T> cacheIf, Supplier<T> loader) {
+        String cachedValue = redisTemplate.opsForValue().get(cacheKey);
+        if (cachedValue != null) {
+            try {
+                return objectMapper.readValue(cachedValue, type);
+            } catch (Exception ignored) {
+            }
+        }
+        T result = loader.get();
+        if (cacheIf.test(result)) {
+            try {
+                redisTemplate.opsForValue().set(cacheKey, objectMapper.writeValueAsString(result), ttl);
+            } catch (Exception ignored) {
+            }
+        }
+        return result;
+    }
+
+    private String knowledgeTagOrDefault(Question q) {
+        return q.getKnowledgeTag() == null || q.getKnowledgeTag().isBlank() ? "综合知识" : q.getKnowledgeTag();
+    }
+
+    private <T> T parseJsonArray(String text, TypeReference<T> type) throws Exception {
         int s = text.indexOf('[');
         int e = text.lastIndexOf(']');
         if (s < 0 || e <= s) {
             throw new IllegalStateException("AI 未返回 JSON 数组");
         }
-        return objectMapper.readValue(text.substring(s, e + 1), new TypeReference<>() {
-        });
+        return objectMapper.readValue(text.substring(s, e + 1), type);
     }
 
     private String md5(String text) {

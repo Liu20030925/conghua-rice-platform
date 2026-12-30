@@ -36,3 +36,35 @@ frontend/vite.config.js.timestamp-*.mjs
 backend/src/main/resources/application-local.yml
 backend/config/application-local.yml
 *.local.yml
+
+# Python 通用缓存/虚拟环境(原条目只覆盖 retrieval-service/)
+__pycache__/
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 环境变量变体(.env.local 等;保留 .env.example 模板可入库)
+.env.*
+!.env.example
+
+# Vite/Node 临时产物
+*.timestamp-*.mjs
+.vite/
+.eslintcache
+*.tsbuildinfo
+coverage/
+.nyc_output/
+
+# 日志目录与临时文件(*.log 已在上方覆盖)
+logs/
+*.tmp
+
+# 系统/编辑器垃圾
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

@@ -11,10 +11,10 @@
 import * as echarts from 'echarts/core'
 import {
   BarChart, LineChart, PieChart, RadarChart, GraphChart,
-  MapChart, ScatterChart, EffectScatterChart
+  ScatterChart, EffectScatterChart
 } from 'echarts/charts'
 import {
-  TooltipComponent, LegendComponent, GridComponent, TitleComponent, GeoComponent
+  TooltipComponent, LegendComponent, GridComponent, GeoComponent
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 
@@ -24,13 +24,11 @@ echarts.use([
   PieChart,
   RadarChart,
   GraphChart,
-  MapChart,
   ScatterChart,
   EffectScatterChart,
   TooltipComponent,
   LegendComponent,
   GridComponent,
-  TitleComponent,
   GeoComponent,
   CanvasRenderer
 ])

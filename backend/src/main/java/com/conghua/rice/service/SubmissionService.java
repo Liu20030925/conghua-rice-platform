@@ -21,9 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * 用户投稿：提交（敏感词初筛 + 频控在控制器层）→ 管理员审核 →
@@ -69,7 +69,7 @@ public class SubmissionService {
                 .eq(UserSubmission::getUserId, UserContext.getUserId())
                 .eq(UserSubmission::getTitle, req.getTitle())
                 .eq(UserSubmission::getStatus, UserSubmission.STATUS_PENDING));
-        if (dup > 0) {
+        if (dup != null && dup > 0) {
             throw new BusinessException("你已有一篇同名待审稿件，请耐心等待审核");
         }
 
@@ -89,16 +89,17 @@ public class SubmissionService {
                 new LambdaQueryWrapper<UserSubmission>()
                         .eq(UserSubmission::getUserId, UserContext.getUserId())
                         .orderByDesc(UserSubmission::getCreateTime));
-        return page.convert(s -> SubmissionVO.from(s, null, categoryName(s.getCategoryId()), false));
+        Map<Long, String> cats = categoryNames(page.getRecords());
+        return page.convert(s -> SubmissionVO.from(s, null, cats.get(s.getCategoryId()), false));
     }
 
     /** 撤回待审稿件 */
     public void withdraw(Long id) {
         UserSubmission s = submissionMapper.selectById(id);
-        if (s == null || !s.getUserId().equals(UserContext.getUserId())) {
+        if (s == null || s.getUserId() == null || !s.getUserId().equals(UserContext.getUserId())) {
             throw new BusinessException("投稿不存在");
         }
-        if (s.getStatus() != UserSubmission.STATUS_PENDING) {
+        if (s.getStatus() == null || s.getStatus() != UserSubmission.STATUS_PENDING) {
             throw new BusinessException("只有待审核的稿件可以撤回");
         }
         s.setStatus(UserSubmission.STATUS_WITHDRAWN);
@@ -114,8 +115,9 @@ public class SubmissionService {
                 .orderByDesc(UserSubmission::getCreateTime);
         Page<UserSubmission> page = submissionMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
         Map<Long, String> usernames = usernames(page.getRecords());
+        Map<Long, String> cats = categoryNames(page.getRecords());
         return page.convert(s -> SubmissionVO.from(s, usernames.get(s.getUserId()),
-                categoryName(s.getCategoryId()), false));
+                cats.get(s.getCategoryId()), false));
     }
 
     /** 投稿详情（审核弹窗预览正文用） */
@@ -134,7 +136,7 @@ public class SubmissionService {
         if (s == null) {
             throw new BusinessException("投稿不存在");
         }
-        if (s.getStatus() != UserSubmission.STATUS_PENDING) {
+        if (s.getStatus() == null || s.getStatus() != UserSubmission.STATUS_PENDING) {
             throw new BusinessException("该稿件已处理过，请刷新列表");
         }
         if (!approve && (reason == null || reason.isBlank())) {
@@ -195,9 +197,25 @@ public class SubmissionService {
     private Map<Long, String> usernames(List<UserSubmission> list) {
         List<Long> ids = list.stream().map(UserSubmission::getUserId).filter(java.util.Objects::nonNull)
                 .distinct().toList();
-        if (ids.isEmpty()) return Map.of();
-        return userMapper.selectBatchIds(ids).stream()
-                .collect(Collectors.toMap(User::getId,
-                        u -> u.getNickname() != null ? u.getNickname() : u.getUsername()));
+        Map<Long, String> map = new HashMap<>();
+        if (ids.isEmpty()) return map;
+        for (User u : userMapper.selectList(new LambdaQueryWrapper<User>()
+                .select(User::getId, User::getNickname, User::getUsername).in(User::getId, ids))) {
+            map.put(u.getId(), u.getNickname() != null ? u.getNickname() : u.getUsername());
+        }
+        return map;
+    }
+
+    /** 批量查分类名：一次 IN 查询替代分页逐行 selectById */
+    private Map<Long, String> categoryNames(List<UserSubmission> list) {
+        List<Long> ids = list.stream().map(UserSubmission::getCategoryId).filter(java.util.Objects::nonNull)
+                .distinct().toList();
+        Map<Long, String> map = new HashMap<>();
+        if (ids.isEmpty()) return map;
+        for (ArticleCategory c : categoryMapper.selectList(new LambdaQueryWrapper<ArticleCategory>()
+                .select(ArticleCategory::getId, ArticleCategory::getName).in(ArticleCategory::getId, ids))) {
+            map.put(c.getId(), c.getName());
+        }
+        return map;
     }
 }

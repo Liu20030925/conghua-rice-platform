@@ -21,7 +21,17 @@ import numpy as np
 import faiss
 from flask import Flask, jsonify, request
 
-DIM = int(os.getenv("EMBEDDING_DIM", "1024"))
+def _env_int(name, default):
+    raw = os.getenv(name)
+    if raw is None or raw == "":
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        raise SystemExit(f"环境变量 {name} 必须是整数，当前值: {raw!r}")
+
+
+DIM = _env_int("EMBEDDING_DIM", 1024)
 INDEX_DIR = os.getenv("INDEX_DIR", "./faiss_index")
 INDEX_FILE = os.path.join(INDEX_DIR, "index.faiss")
 STORE_NPZ = os.path.join(INDEX_DIR, "vectors.npz")
@@ -30,7 +40,7 @@ STORE_FILE = os.path.join(INDEX_DIR, "vectors.json")  # 旧格式，仅用于一
 INTERNAL_TOKEN = os.getenv("INTERNAL_TOKEN")
 if not INTERNAL_TOKEN:
     raise SystemExit("INTERNAL_TOKEN 未配置，拒绝以无鉴权方式启动检索服务")
-PORT = int(os.getenv("PORT", "5000"))
+PORT = _env_int("PORT", 5000)
 # 默认只绑回环（裸机部署安全基线）；容器内由 docker-compose 注入 HOST=0.0.0.0，
 # 否则容器内的 127.0.0.1 只有自己可达，backend 容器永远连不上。
 HOST = os.getenv("HOST", "127.0.0.1")
@@ -90,6 +100,7 @@ def _load():
             if index.ntotal != len(store):
                 index = _build_index()
         except Exception:
+            app.logger.warning("index.faiss 读取失败，按向量源重建索引", exc_info=True)
             index = _build_index()
     else:
         index = _build_index()
@@ -113,7 +124,55 @@ def _parse_vector(data):
         arr = np.array(vec, dtype=np.float32)
     except (TypeError, ValueError):
         return None, ({"error": "vector must be numeric"}, 400)
+    if not np.isfinite(arr).all():
+        return None, ({"error": "vector must be finite"}, 400)
     return arr, None
+
+
+def _json_body():
+    """请求体必须是 JSON 对象;畸形 JSON/数组/空体统一返回 None,由调用方回 400,
+    避免 get_json(force=True) 抛 HTML 错误页或 data.get 在非 dict 上 AttributeError 500。"""
+    data = request.get_json(force=True, silent=True)
+    return data if isinstance(data, dict) else None
+
+
+def _parse_items(data):
+    """校验 add/rebuild 的 items:须为列表,每项含整数 id 与合法向量。
+    返回 (解析后 [(id, 向量数组)], 错误响应元组)。"""
+    items = data.get("items", [])
+    if not isinstance(items, list):
+        return None, ({"error": "items must be a list"}, 400)
+    parsed = []
+    for it in items:
+        if not isinstance(it, dict) or "id" not in it:
+            return None, ({"error": "each item must be an object with id and vector"}, 400)
+        if isinstance(it["id"], bool):
+            return None, ({"error": "item id must be an integer"}, 400)
+        try:
+            item_id = int(it["id"])
+        except (TypeError, ValueError):
+            return None, ({"error": "item id must be an integer"}, 400)
+        vector, bad = _parse_vector(it)
+        if bad:
+            return None, ({"error": f"each item {bad[0]['error']}"}, 400)
+        parsed.append((item_id, vector))
+    return parsed, None
+
+
+def _apply_store(new_store):
+    """整体替换向量源+索引并落盘;构建/落盘失败时回滚内存状态,返回 False。
+    避免出现"接口报 500 但内存已改、重启后又变回去"的不一致。调用方须持有 write_lock。"""
+    global store, index
+    old_store, old_index = store, index
+    try:
+        store = new_store
+        index = _build_index()
+        _persist()
+    except Exception:
+        store, index = old_store, old_index
+        app.logger.exception("向量索引更新/落盘失败，已回滚内存状态")
+        return False
+    return True
 
 
 @app.post("/search")
@@ -121,7 +180,9 @@ def search():
     err = _check_token()
     if err:
         return err
-    data = request.get_json(force=True)
+    data = _json_body()
+    if data is None:
+        return jsonify({"error": "JSON object body required"}), 400
     vector, bad = _parse_vector(data)
     if bad:
         return jsonify(bad[0]), bad[1]
@@ -138,7 +199,11 @@ def search():
     if total == 0:
         return jsonify({"ids": [], "scores": []})
     k = min(top_k, total)
-    distances, ids = snapshot.search(vector.reshape(1, -1), k)
+    try:
+        distances, ids = snapshot.search(vector.reshape(1, -1), k)
+    except Exception:
+        app.logger.exception("FAISS 检索失败")
+        return jsonify({"error": "search failed"}), 500
     return jsonify({"ids": [int(i) for i in ids[0]], "scores": [float(s) for s in distances[0]]})
 
 
@@ -147,19 +212,19 @@ def add():
     err = _check_token()
     if err:
         return err
-    data = request.get_json(force=True)
-    items = data.get("items", [])
-    for it in items:
-        v = it.get("vector")
-        if not isinstance(v, (list, tuple)) or len(v) != DIM:
-            return jsonify({"error": f"each item vector must have length {DIM}"}), 400
+    data = _json_body()
+    if data is None:
+        return jsonify({"error": "JSON object body required"}), 400
+    parsed, bad = _parse_items(data)
+    if bad:
+        return jsonify(bad[0]), bad[1]
     with write_lock:
-        for it in items:
-            store[int(it["id"])] = np.array(it["vector"], dtype=np.float32)
-        global index
-        index = _build_index()
-        _persist()
-    return jsonify({"ok": True, "count": len(items)})
+        new_store = dict(store)
+        for item_id, vector in parsed:
+            new_store[item_id] = vector
+        if not _apply_store(new_store):
+            return jsonify({"error": "persist failed"}), 500
+    return jsonify({"ok": True, "count": len(parsed)})
 
 
 @app.post("/remove")
@@ -167,14 +232,24 @@ def remove():
     err = _check_token()
     if err:
         return err
-    data = request.get_json(force=True)
-    ids = [int(i) for i in data.get("ids", [])]
+    data = _json_body()
+    if data is None:
+        return jsonify({"error": "JSON object body required"}), 400
+    raw_ids = data.get("ids", [])
+    if not isinstance(raw_ids, list):
+        return jsonify({"error": "ids must be a list"}), 400
+    try:
+        ids = [int(i) for i in raw_ids if not isinstance(i, bool)]
+    except (TypeError, ValueError):
+        return jsonify({"error": "ids must be integers"}), 400
+    if len(ids) != len(raw_ids):
+        return jsonify({"error": "ids must be integers"}), 400
     with write_lock:
+        new_store = dict(store)
         for i in ids:
-            store.pop(i, None)
-        global index
-        index = _build_index()
-        _persist()
+            new_store.pop(i, None)
+        if not _apply_store(new_store):
+            return jsonify({"error": "persist failed"}), 500
     return jsonify({"ok": True, "removed": len(ids)})
 
 
@@ -183,18 +258,16 @@ def rebuild():
     err = _check_token()
     if err:
         return err
-    data = request.get_json(force=True)
-    items = data.get("items", [])
-    for it in items:
-        v = it.get("vector")
-        if not isinstance(v, (list, tuple)) or len(v) != DIM:
-            return jsonify({"error": f"each item vector must have length {DIM}"}), 400
+    data = _json_body()
+    if data is None:
+        return jsonify({"error": "JSON object body required"}), 400
+    parsed, bad = _parse_items(data)
+    if bad:
+        return jsonify(bad[0]), bad[1]
     with write_lock:
-        global index, store
-        store = {int(it["id"]): np.array(it["vector"], dtype=np.float32) for it in items}
-        index = _build_index()
-        _persist()
-    return jsonify({"ok": True, "total": len(items)})
+        if not _apply_store(dict(parsed)):
+            return jsonify({"error": "persist failed"}), 500
+    return jsonify({"ok": True, "total": len(parsed)})
 
 
 @app.get("/health")
@@ -210,4 +283,5 @@ def health():
 _load()
 
 if __name__ == "__main__":
-    app.run(host=HOST, port=PORT)
+    # threaded 显式写明:检索在锁外并发执行依赖多线程(Flask 默认即 True,防版本差异)
+    app.run(host=HOST, port=PORT, threaded=True)

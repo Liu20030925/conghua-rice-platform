@@ -11,11 +11,9 @@ export const logout = () => request.post('/auth/logout')
 // 文章
 export const articlePage = (params) => request.get('/article/page', { params })
 export const articleDetail = (id) => request.get(`/article/${id}`)
-export const articleHot = (topN = 10) => request.get('/article/hot/top', { params: { topN } })
 export const articleLike = (id) => request.post(`/article/${id}/like`)
 export const articleFavorite = (id) => request.post(`/article/${id}/favorite`)
 export const categoryList = () => request.get('/article/category/list')
-export const articleCategoryStats = () => request.get('/article/category-stats')
 export const relatedArticles = (id, limit = 4) => request.get(`/article/${id}/related`, { params: { limit } })
 
 // 语义搜索
@@ -139,7 +137,6 @@ export const adminAiLogPage = (params) => request.get('/admin/ai/log/page', { pa
 
 export const adminDashboardOverview = () => request.get('/admin/dashboard/overview')
 export const adminDashboardArticleStats = () => request.get('/admin/dashboard/article-stats')
-export const adminDashboardQuizStats = () => request.get('/admin/dashboard/quiz-stats')
 export const adminDashboardCategoryStats = () => request.get('/admin/dashboard/category-stats')
 export const adminDashboardVisitTrend = () => request.get('/admin/dashboard/visit-trend')
 export const adminDashboardQuizAccuracy = () => request.get('/admin/dashboard/quiz-accuracy')
@@ -150,5 +147,4 @@ export const adminSafetyLogPage = (params) => request.get('/admin/ai/safety/log/
 export const adminSafetyReview = (id, safetyStatus) => request.put(`/admin/ai/safety/log/${id}/review`, { safetyStatus })
 
 export const adminSharePage = (params) => request.get('/admin/share/card/page', { params })
-export const adminFeedbackStats = () => request.get('/admin/qa/feedback/stats')
 export const adminQaGaps = () => request.get('/admin/qa/feedback/gaps')

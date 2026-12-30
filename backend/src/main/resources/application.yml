@@ -1,5 +1,11 @@
 server:
   port: 8080
+  # 优雅停机：部署重启时等在途请求完成（LLM 接口较慢，上限 30s）
+  shutdown: graceful
+  compression:
+    enabled: true
+    mime-types: application/json,text/html,text/plain
+    min-response-size: 2KB
 
 spring:
   application:
@@ -74,3 +80,8 @@ app:
   vector-retry:
     initial-delay: 60000
     interval: 120000
+
+logging:
+  level:
+    root: INFO
+    com.conghua.rice: INFO

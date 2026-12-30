@@ -1,16 +1,35 @@
 <template>
-  <div class="auth auth-night">
-    <RiceScene />
+  <div ref="rootEl" class="auth">
+    <div class="auth-photo" aria-hidden="true"></div>
+    <div class="auth-shade" aria-hidden="true"></div>
+    <!-- 动态氛围层：柔雾 / 淡金光尘 / 弱阳光辉光 / 飞鸟（背景图内左右大稻穗框景即香米主题，不再叠前景稻穗层） -->
+    <div class="auth-mist mist-a" aria-hidden="true"></div>
+    <div class="auth-mist mist-b" aria-hidden="true"></div>
+    <canvas ref="dustEl" class="auth-dust" aria-hidden="true"></canvas>
+    <div class="auth-glow" aria-hidden="true"></div>
+    <div class="auth-birds" aria-hidden="true">
+      <svg class="bird bird-a" viewBox="0 0 24 12"><path d="M1 8 Q6 2 12 7 Q18 2 23 8" /></svg>
+      <svg class="bird bird-b" viewBox="0 0 24 12"><path d="M1 8 Q6 2 12 7 Q18 2 23 8" /></svg>
+      <svg class="bird bird-c" viewBox="0 0 24 12"><path d="M1 8 Q6 2 12 7 Q18 2 23 8" /></svg>
+    </div>
+    <!-- 从化地标意象：上方远山淡墨轮廓融入雾气 -->
+    <svg class="auth-mountains" viewBox="0 0 1440 260" preserveAspectRatio="none" aria-hidden="true">
+      <path class="ridge-far" d="M0 190 L150 105 L300 150 L470 70 L640 135 L820 60 L990 125 L1160 80 L1310 140 L1440 100 L1440 260 L0 260 Z" />
+      <path class="ridge-near" d="M0 225 L190 150 L360 195 L560 120 L760 180 L960 115 L1150 175 L1330 135 L1440 170 L1440 260 L0 260 Z" />
+    </svg>
+    <p class="auth-geo-tag" aria-hidden="true">流溪河畔 · 从化</p>
 
     <button class="auth-back" type="button" @click="router.push('/')">
       <span class="back-arrow" aria-hidden="true">←</span>
       <span class="back-label">返回首页</span>
     </button>
-    <span class="auth-coord mono">23.4°N / 113.6°E · 从化</span>
-
-    <!-- 居中单面板：RiceScene 暗色米粒背景 + 一块玻璃卡片 -->
     <main ref="panelEl" class="auth-panel">
-      <div class="panel-tabs" role="tablist" aria-label="登录注册切换">
+    <aside class="auth-brand" aria-hidden="true">
+      <p class="brand-title font-callig">墨田长卷</p>
+      <p class="brand-sub">从化香米 · 一田两境</p>
+    </aside>
+
+      <div class="panel-tabs" :data-mode="mode" role="tablist" aria-label="登录注册切换">
         <button type="button" role="tab" :aria-selected="mode === 'login'"
           :class="{ on: mode === 'login' }" @click="router.push('/login')">登录</button>
         <button type="button" role="tab" :aria-selected="mode === 'register'"
@@ -18,52 +37,42 @@
       </div>
 
       <!-- 登录 -->
-      <div ref="loginPanel" v-show="mode === 'login'" class="panel-form" :inert="mode !== 'login'">
-        <header class="panel-head">
-          <span class="kicker mono">WELCOME BACK</span>
-          <h1 class="font-display">欢迎回来</h1>
-          <p class="sub">登录后继续你的稻香之旅</p>
-        </header>
+      <div ref="loginPanel" v-show="mode === 'login'" class="panel-form" aria-label="登录" :inert="mode !== 'login'">
 
         <el-form :model="loginForm" @submit.prevent="onLogin" class="frm">
           <label class="field">
-            <span class="field-label mono"><i class="f-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg></i>用户名</span>
+            <span class="field-label mono">用户名</span>
             <el-input v-model="loginForm.username" size="default" placeholder="请输入用户名" />
           </label>
           <label class="field">
-            <span class="field-label mono"><i class="f-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></i>密码</span>
+            <span class="field-label mono">密码</span>
             <el-input v-model="loginForm.password" type="password" size="default" placeholder="请输入密码"
               show-password @keyup.enter="onLogin" />
           </label>
-          <el-button class="submit" size="default" :loading="busy" @click="onLogin">登录</el-button>
-          <p class="panel-note">账号由管理员开通；若仍用初始口令，登录后会提示先改密码。</p>
+          <el-button class="submit" size="default" :loading="busy" @click="onLogin">入田登录</el-button>
           <div class="panel-foot">
             <span>还没有账号？<router-link to="/register">立即注册 →</router-link></span>
-            <span class="mono">卷 01 · 稻作档案</span>
           </div>
         </el-form>
       </div>
 
       <!-- 注册 -->
-      <div ref="registerPanel" v-show="mode === 'register'" class="panel-form" :inert="mode !== 'register'">
-        <header class="panel-head">
-          <span class="kicker mono">JOIN US</span>
-          <h2 class="font-display">创建账号</h2>
-          <p class="sub">注册后可答题攒积分、与稻香 AI 对话</p>
-        </header>
+      <div ref="registerPanel" v-show="mode === 'register'" class="panel-form" aria-label="注册" :inert="mode !== 'register'">
 
         <el-form :model="regForm" @submit.prevent="onRegister" class="frm">
-          <label class="field">
-            <span class="field-label mono"><i class="f-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/></svg></i>用户名</span>
-            <el-input v-model="regForm.username" size="default" placeholder="3—50 位，登录时使用" />
-          </label>
-          <label class="field">
-            <span class="field-label mono"><i class="f-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg></i>昵称</span>
-            <el-input v-model="regForm.nickname" size="default" placeholder="选填，显示在个人中心" />
-          </label>
           <div class="field-row">
             <label class="field">
-              <span class="field-label mono"><i class="f-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="5"/><path d="M14 14l6 6M17 14h3v3"/></svg></i>性别</span>
+              <span class="field-label mono">用户名</span>
+              <el-input v-model="regForm.username" size="default" placeholder="3—50 位，登录时使用" />
+            </label>
+            <label class="field">
+              <span class="field-label mono">昵称</span>
+              <el-input v-model="regForm.nickname" size="default" placeholder="选填，显示在个人中心" />
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label mono">性别</span>
               <el-radio-group v-model="regForm.gender" size="default">
                 <el-radio-button :value="0">保密</el-radio-button>
                 <el-radio-button :value="1">男</el-radio-button>
@@ -71,62 +80,60 @@
               </el-radio-group>
             </label>
             <label class="field">
-              <span class="field-label mono"><i class="f-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></i>出生年份</span>
-              <el-select v-model="regForm.birthYear" size="default" clearable placeholder="选填" style="width:100%">
+              <span class="field-label mono">出生年份</span>
+              <el-select popper-class="auth-popper" v-model="regForm.birthYear" size="default" clearable placeholder="选填" style="width:100%">
                 <el-option v-for="y in yearOptions" :key="y" :label="y + ' 年'" :value="y" />
               </el-select>
             </label>
           </div>
           <div class="field-row">
             <label class="field">
-              <span class="field-label mono"><i class="f-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></i>所在地区</span>
-              <el-select v-model="regForm.region" size="default" filterable allow-create clearable placeholder="如 广东·广州" style="width:100%">
+              <span class="field-label mono">所在地区</span>
+              <el-select popper-class="auth-popper" v-model="regForm.region" size="default" filterable allow-create clearable placeholder="如 广东·广州" style="width:100%">
                 <el-option v-for="r in regionOptions" :key="r" :label="r" :value="r" />
               </el-select>
             </label>
             <label class="field">
-              <span class="field-label mono"><i class="f-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg></i>身份</span>
-              <el-select v-model="regForm.identity" size="default" clearable placeholder="选填" style="width:100%">
+              <span class="field-label mono">身份</span>
+              <el-select popper-class="auth-popper" v-model="regForm.identity" size="default" clearable placeholder="选填" style="width:100%">
                 <el-option v-for="i in identityOptions" :key="i" :label="i" :value="i" />
               </el-select>
             </label>
           </div>
           <label class="field">
-            <span class="field-label mono"><i class="f-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg></i>一句话简介</span>
+            <span class="field-label mono">一句话简介</span>
             <el-input v-model="regForm.bio" size="default" maxlength="200" show-word-limit placeholder="选填，如：想种好自家两亩稻" />
           </label>
           <label class="field">
-            <span class="field-label mono"><i class="f-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></i>密码</span>
+            <span class="field-label mono">密码</span>
             <el-input v-model="regForm.password" type="password" size="default" placeholder="至少 8 位，含字母和数字"
               show-password @keyup.enter="onRegister" />
           </label>
-          <el-button class="submit" size="default" :loading="busy" @click="onRegister">注册</el-button>
+          <el-button class="submit" size="default" :loading="busy" @click="onRegister">入田注册</el-button>
           <div class="panel-foot">
             <span>已有账号？<router-link to="/login">直接登录 →</router-link></span>
-            <span class="mono">卷 01 · 稻作档案</span>
           </div>
         </el-form>
       </div>
     </main>
-
-    <p class="auth-folio mono">知农事 / 识好米 / 善其烹 —— 北回归线穿境而过</p>
   </div>
 </template>
 
 <script setup>
-import { nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import gsap from 'gsap'
 import { ElMessage } from 'element-plus/es/components/message/index'
 import { login, register } from '../api'
 import { useUserStore } from '../store/user'
-import RiceScene from '../components/RiceScene.vue'
 
 const router = useRouter()
 const route = useRoute()
 const store = useUserStore()
 
 const mode = ref(route.path === '/register' ? 'register' : 'login')
+const rootEl = ref(null)
+const dustEl = ref(null)
 const panelEl = ref(null)
 const loginPanel = ref(null)
 const registerPanel = ref(null)
@@ -146,8 +153,25 @@ const regionOptions = ['广东·广州', '广东·佛山', '广东·汕头', '�
 const identityOptions = ['学生', '稻农', '农技人员', '消费者', '其他']
 const busy = ref(false)
 
+/* 校验失败：卡片轻微摇头 + 出错字段抖动红框（克制，约 300ms） */
+const shakeCard = (fieldSelectors = []) => {
+  if (reduced) return
+  if (panelEl.value) {
+    gsap.fromTo(panelEl.value, { x: 0 }, { keyframes: [{ x: -6 }, { x: 5 }, { x: -3 }, { x: 0 }], duration: 0.3, ease: 'power1.inOut', clearProps: 'x' })
+  }
+  fieldSelectors.forEach((sel) => {
+    const el = rootEl.value?.querySelector(sel)
+    if (!el) return
+    el.classList.remove('field-invalid')
+    void el.offsetWidth
+    el.classList.add('field-invalid')
+    setTimeout(() => el.classList.remove('field-invalid'), 1400)
+  })
+}
+const loginFieldSel = (which) => `.panel-form .field:nth-of-type(${which}) .el-input__wrapper`
+
 const onLogin = async () => {
-  if (!loginForm.username || !loginForm.password) return ElMessage.warning('请输入用户名和密码')
+  if (!loginForm.username || !loginForm.password) { shakeCard([!loginForm.username && loginFieldSel(1), !loginForm.password && loginFieldSel(2)].filter(Boolean)); return ElMessage.warning('请输入用户名和密码') }
   busy.value = true
   try {
     const res = await login(loginForm)
@@ -161,15 +185,16 @@ const onLogin = async () => {
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
     router.push(redirect || (res.user.userType === 1 ? '/admin' : '/'))
   } catch (e) {
-    ElMessage.error(e?.message || '登录失败，请检查账号密码')
+    shakeCard(); ElMessage.error(e?.message || '登录失败，请检查账号密码')
   } finally {
     busy.value = false
   }
 }
 
 const onRegister = async () => {
-  if (!regForm.username || !regForm.password) return ElMessage.warning('请填写用户名和密码')
+  if (!regForm.username || !regForm.password) { shakeCard(); return ElMessage.warning('请填写用户名和密码') }
   if (!/^(?=.*[A-Za-z])(?=.*\d).{8,64}$/.test(regForm.password)) {
+    shakeCard()
     return ElMessage.warning('密码至少 8 位，且需包含字母和数字')
   }
   busy.value = true
@@ -180,21 +205,126 @@ const onRegister = async () => {
     loginForm.password = regForm.password
     router.push('/login')
   } catch (e) {
-    ElMessage.error(e?.message || '注册失败，请稍后重试')
+    shakeCard(); ElMessage.error(e?.message || '注册失败，请稍后重试')
   } finally {
     busy.value = false
   }
 }
 
-/* 入场：卡片浮起 + 字段依次浮现 */
+/* 动态背景：金色光尘 + 指针三层视差，统一 rAF；切后台暂停，卸载清理 */
+let bgRaf = 0
+let bgRunning = false
+const pointer = { tx: 0, ty: 0, x: 0, y: 0, tiltX: 0, tiltY: 0 }
+let motes = []
+let dustCtx = null
+let dustW = 0
+let dustH = 0
+
+const buildMotes = () => {
+  const n = dustW < 700 ? 26 : 52
+  motes = Array.from({ length: n }, () => ({
+    x: Math.random() * dustW,
+    y: Math.random() * dustH,
+    r: 0.9 + Math.random() * 1.6,
+    vy: 2.5 + Math.random() * 6,
+    sway: 14 + Math.random() * 26,
+    ph: Math.random() * Math.PI * 2,
+    tw: 0.6 + Math.random() * 1.4
+  }))
+}
+
+const resizeDust = () => {
+  const el = dustEl.value
+  if (!el) return
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.6)
+  dustW = el.clientWidth
+  dustH = el.clientHeight
+  el.width = Math.round(dustW * dpr)
+  el.height = Math.round(dustH * dpr)
+  dustCtx = el.getContext('2d')
+  if (dustCtx) dustCtx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  buildMotes()
+}
+
+let lastT = 0
+const bgLoop = (now) => {
+  if (!bgRunning) return
+  const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016)
+  lastT = now
+  pointer.x += (pointer.tx - pointer.x) * 0.045
+  pointer.y += (pointer.ty - pointer.y) * 0.045
+  if (rootEl.value) {
+    rootEl.value.style.setProperty('--px', pointer.x.toFixed(3))
+    rootEl.value.style.setProperty('--py', pointer.y.toFixed(3))
+    pointer.tiltY += (pointer.tx * 2 - pointer.tiltY) * 0.06
+    pointer.tiltX += (-pointer.ty * 1.6 - pointer.tiltX) * 0.06
+    rootEl.value.style.setProperty('--tilt-x', pointer.tiltX.toFixed(3) + 'deg')
+    rootEl.value.style.setProperty('--tilt-y', pointer.tiltY.toFixed(3) + 'deg')
+  }
+  if (dustCtx) {
+    dustCtx.clearRect(0, 0, dustW, dustH)
+    const t = now / 1000
+    for (const m of motes) {
+      m.y -= m.vy * dt
+      if (m.y < -6) { m.y = dustH + 6; m.x = Math.random() * dustW }
+      const x = m.x + Math.sin(t * 0.5 + m.ph) * m.sway * 0.35 + pointer.x * -14
+      const a = 0.03 + 0.22 * Math.pow(0.5 + 0.5 * Math.sin(t * m.tw + m.ph), 2)
+      const g = dustCtx.createRadialGradient(x, m.y, 0, x, m.y, m.r * 4)
+      g.addColorStop(0, `rgba(238, 220, 172, ${a})`)
+      g.addColorStop(1, 'rgba(238, 220, 172, 0)')
+      dustCtx.fillStyle = g
+      dustCtx.beginPath()
+      dustCtx.arc(x, m.y, m.r * 4, 0, Math.PI * 2)
+      dustCtx.fill()
+    }
+  }
+  bgRaf = requestAnimationFrame(bgLoop)
+}
+
+const startBg = () => {
+  if (bgRunning || reduced) return
+  bgRunning = true
+  lastT = performance.now()
+  bgRaf = requestAnimationFrame(bgLoop)
+}
+const stopBg = () => { bgRunning = false; cancelAnimationFrame(bgRaf) }
+
+const onPointerMove = (e) => {
+  pointer.tx = e.clientX / window.innerWidth - 0.5
+  pointer.ty = e.clientY / window.innerHeight - 0.5
+}
+const onPointerLeave = () => { pointer.tx = 0; pointer.ty = 0 }
+const onVisibility = () => { document.hidden ? stopBg() : startBg() }
+
+onMounted(() => {
+  if (reduced) return
+  resizeDust()
+  window.addEventListener('resize', resizeDust)
+  document.addEventListener('visibilitychange', onVisibility)
+  if (window.matchMedia('(pointer: fine)').matches) {
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    document.addEventListener('pointerleave', onPointerLeave)
+  }
+  startBg()
+})
+
+onBeforeUnmount(() => {
+  stopBg()
+  window.removeEventListener('resize', resizeDust)
+  window.removeEventListener('pointermove', onPointerMove)
+  document.removeEventListener('pointerleave', onPointerLeave)
+  document.removeEventListener('visibilitychange', onVisibility)
+})
+
+/* 入场：品牌与面板轻升，一次到位 */
 onMounted(() => {
   if (reduced) return
   const tl = gsap.timeline({ defaults: { ease: 'expo.out' } })
-  tl.fromTo('.auth-back, .auth-coord', { autoAlpha: 0, y: -10 }, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.06 })
-  tl.fromTo(panelEl.value, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.6 }, 0.1)
-  tl.fromTo('.panel-tabs', { autoAlpha: 0, y: -8 }, { autoAlpha: 1, y: 0, duration: 0.4 }, 0.4)
-  tl.fromTo('.panel-head, .field', { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.45, stagger: 0.04 }, 0.5)
-  tl.fromTo('.submit, .panel-foot', { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.4 }, 0.8)
+  tl.fromTo('.auth-back', { autoAlpha: 0, y: -8 }, { autoAlpha: 1, y: 0, duration: 0.4 })
+  tl.fromTo('.auth-brand > *', { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.55, stagger: 0.07 }, 0.05)
+  tl.fromTo(panelEl.value, { autoAlpha: 0, y: 22 }, { autoAlpha: 1, y: 0, duration: 0.55, clearProps: 'transform' }, 0.1)
+  tl.fromTo('.panel-tabs, .panel-form .field, .panel-form .submit, .panel-form .panel-foot',
+    { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.45, stagger: 0.045, clearProps: 'transform' }, 0.18)
 })
 
 /* 登录 ↔ 注册：交叉滑入 */
@@ -202,7 +332,7 @@ watch(mode, (m) => {
   if (reduced) return
   nextTick(() => {
     const el = m === 'login' ? loginPanel.value : registerPanel.value
-    if (el) gsap.fromTo(el, { autoAlpha: 0, x: m === 'login' ? -28 : 28 }, { autoAlpha: 1, x: 0, duration: 0.42, ease: 'expo.out' })
+    if (el) gsap.fromTo(el, { autoAlpha: 0, x: m === 'login' ? -16 : 16 }, { autoAlpha: 1, x: 0, duration: 0.32, ease: 'expo.out' })
   })
 })
 </script>
@@ -214,7 +344,5 @@ watch(mode, (m) => {
 <style scoped>
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .field-row .field { margin-bottom: 0; }
-.f-ico { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1.5px; color: #d0a55f; }
-.f-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 640px) { .field-row { grid-template-columns: 1fr; } }
 </style>

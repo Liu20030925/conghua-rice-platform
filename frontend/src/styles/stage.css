@@ -2,7 +2,7 @@
    功能页舞台（Stage）
    —— 与地图页同一套语言：整页深色、首屏就是主功能、
       多出来的部分进右侧覆盖式侧栏（StageDrawer），
-      背后一层各自的签名视觉（StageViz，Three.js / ECharts）。
+      背后一层各自的签名视觉（Three.js / ECharts）。
    用法：<div class="page-container xxx-page stage st-xxx">
    ============================================================ */
 
@@ -150,16 +150,6 @@
 .stage .quiz-card, .stage .ad-card, .stage .qa-card, .stage .form-card:not(.ct-notebook), .stage .info-card, .stage .history-card,
 .stage .profile-ai, .sd .mastery-card, .sd .weekly-card, .sd .cloud-card { --el-card-bg-color: var(--st-card-2); }
 .stage .sd .mine-item, .sd .mine-item { background: rgba(255, 255, 255, .04); }
-
-/* ---------- 3. 签名视觉层：固定铺满导航以下，正文压在它上面；纯背景，不接收任何指针事件 ---------- */
-.stage-viz {
-  position: fixed;
-  top: var(--nav-h, 56px); left: 0; right: 0; bottom: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-.stage-viz canvas { display: block; width: 100% !important; height: 100% !important; }
 
 /* ---------- 4. 页面里通用组件的深色版 ---------- */
 /* 书眉 PageBar */

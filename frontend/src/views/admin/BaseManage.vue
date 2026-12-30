@@ -42,7 +42,7 @@
           <el-upload :show-file-list="false" :http-request="uploadImage" accept="image/png,image/jpeg,image/webp">
             <el-button size="small">上传图片</el-button>
           </el-upload>
-          <el-image v-if="form.image" :src="form.image" style="width:120px; margin-top:8px" fit="cover" />
+          <el-image v-if="form.image" :src="form.image" alt="基地图片预览" style="width:120px; margin-top:8px" fit="cover" />
         </el-form-item>
       </el-form>
       <template #footer>

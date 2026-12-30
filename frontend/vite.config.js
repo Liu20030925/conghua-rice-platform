@@ -9,6 +9,8 @@ function manualChunks(id) {
   if (id.includes('echarts') || id.includes('zrender') || id.includes('wordcloud')) return 'vendor-charts'
   if (id.includes('element-plus') || id.includes('@element-plus')) return 'vendor-element'
   if (id.includes('html2canvas')) return 'vendor-shot'
+  if (id.includes('/three/')) return 'vendor-three'
+  if (id.includes('/gsap/') || id.includes('/animejs/')) return 'vendor-anim'
   return 'vendor'
 }
 
@@ -64,7 +66,7 @@ export default defineConfig({
   // 再加上模板里按需引入的 element-plus 组件，一次到位。
   optimizeDeps: {
     entries: ['index.html', 'src/**/*.{vue,js}'],
-    include: [...epDeps, 'html2canvas', 'dompurify', 'animejs', 'three']
+    include: [...epDeps, 'html2canvas', 'dompurify', 'three']
   },
   server: {
     port: 5173,

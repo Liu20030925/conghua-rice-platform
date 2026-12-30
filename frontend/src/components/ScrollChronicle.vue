@@ -31,7 +31,7 @@
       </div>
 
       <figure class="chron-plate shape-torn">
-        <img :src="season.image" :alt="season.alt" loading="lazy">
+        <img :src="season.image" :alt="season.alt" loading="lazy" decoding="async">
         <span ref="coverEl" class="chron-cover" aria-hidden="true"></span>
         <figcaption class="mono">{{ season.caption }}</figcaption>
       </figure>
@@ -72,28 +72,28 @@ const byName = Object.fromEntries(SOLAR_TERMS.map(item => [item.name, item]))
 const seasons = [
   {
     key: 'spring', glyph: '春', name: '春', quarter: '立春—谷雨',
-    image: '/images/seedling-bed.jpg', alt: '秧田里整齐出土的嫩绿秧苗',
+    image: '/images/seedling-bed.webp', alt: '秧田里整齐出土的嫩绿秧苗',
     caption: '春 · 秧田 / 从化田头',
     line: '春天的水比气温先暖起来。秧苗下田之后，田里的活计一天多过一天。',
     terms: ['立春', '雨水', '惊蛰', '春分', '清明', '谷雨'].map(name => byName[name])
   },
   {
     key: 'summer', glyph: '夏', name: '夏', quarter: '立夏—大暑',
-    image: '/images/origin-field.jpg', alt: '水田中郁绿成丛的分蘖期水稻',
+    image: '/images/origin-field.webp', alt: '水田中郁绿成丛的分蘖期水稻',
     caption: '夏 · 分蘖 / 从化稻田',
     line: '日头最长的一段，稻子在攒劲。水层、光照与温度彼此配合，决定将来稻穗的数量。',
     terms: ['立夏', '小满', '芒种', '夏至', '小暑', '大暑'].map(name => byName[name])
   },
   {
     key: 'autumn', glyph: '秋', name: '秋', quarter: '立秋—霜降',
-    image: '/images/paddy-sunset.jpg', alt: '夕阳下已经成熟的稻穗',
+    image: '/images/paddy-sunset.webp', alt: '夕阳下已经成熟的稻穗',
     caption: '秋 · 成熟 / 晚造稻田',
     line: '稻穗开始低头，谷粒由绿转黄。农人看叶色、捏谷粒，等一个合适的收割时机。',
     terms: ['立秋', '处暑', '白露', '秋分', '寒露', '霜降'].map(name => byName[name])
   },
   {
     key: 'winter', glyph: '冬', name: '冬', quarter: '立冬—大寒',
-    image: '/images/rice-jar.jpg', alt: '盛放新米的陶罐',
+    image: '/images/rice-jar.webp', alt: '盛放新米的陶罐',
     caption: '冬 · 入仓 / 新米归仓',
     line: '稻已归仓，田面渐空。这一年的答案装进米缸，等一碗热饭把它重新打开。',
     terms: ['立冬', '小雪', '大雪', '冬至', '小寒', '大寒'].map(name => byName[name])

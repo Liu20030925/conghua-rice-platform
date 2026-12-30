@@ -197,6 +197,10 @@ public class SearchService {
                             .toList();
                     for (SearchHit hit : hits) {
                         chunks.stream().filter(c -> c.getId().equals(hit.getId())).findFirst().ifPresent(c -> {
+                            // document_id 为空的历史切片跳过：Map.merge 对 null key 抛 NPE
+                            if (c.getDocumentId() == null) {
+                                return;
+                            }
                             docScores.merge(c.getDocumentId(), hit.getScore() == null ? 0 : hit.getScore(), Math::max);
                             docSnippet.putIfAbsent(c.getDocumentId(), snippet(c.getContent()));
                         });
@@ -213,22 +217,35 @@ public class SearchService {
                 .like(KbChunk::getContent, kw)
                 .last("limit 5"));
         for (KbChunk c : likeChunks) {
+            if (c.getDocumentId() == null) {
+                continue;
+            }
             docScores.merge(c.getDocumentId(), 0.55, Math::max);
             docSnippet.putIfAbsent(c.getDocumentId(), snippet(c.getContent()));
         }
 
-        List<SearchResultVO.KnowledgeHit> result = new ArrayList<>();
-        docScores.entrySet().stream()
+        List<Map.Entry<Long, Double>> topDocs = docScores.entrySet().stream()
                 .sorted(Map.Entry.<Long, Double>comparingByValue().reversed())
                 .limit(6)
-                .forEach(e -> {
-                    KbDocument doc = kbDocumentMapper.selectById(e.getKey());
-                    if (doc != null) {
-                        result.add(new SearchResultVO.KnowledgeHit(
-                                doc.getTitle(), docSnippet.getOrDefault(e.getKey(), ""),
-                                round2(e.getValue()), doc.getSourceUnit()));
-                    }
-                });
+                .toList();
+        // 批量取文档（只取展示列），替代逐文档 selectById
+        Map<Long, KbDocument> docMap = new HashMap<>();
+        if (!topDocs.isEmpty()) {
+            for (KbDocument d : kbDocumentMapper.selectList(new LambdaQueryWrapper<KbDocument>()
+                    .select(KbDocument::getId, KbDocument::getTitle, KbDocument::getSourceUnit)
+                    .in(KbDocument::getId, topDocs.stream().map(Map.Entry::getKey).toList()))) {
+                docMap.put(d.getId(), d);
+            }
+        }
+        List<SearchResultVO.KnowledgeHit> result = new ArrayList<>();
+        for (Map.Entry<Long, Double> e : topDocs) {
+            KbDocument doc = docMap.get(e.getKey());
+            if (doc != null) {
+                result.add(new SearchResultVO.KnowledgeHit(
+                        doc.getTitle(), docSnippet.getOrDefault(e.getKey(), ""),
+                        round2(e.getValue()), doc.getSourceUnit()));
+            }
+        }
         return result;
     }
 
@@ -275,13 +292,18 @@ public class SearchService {
                     .toList();
         } catch (Exception e) {
             log.warn("相关文章推荐失败，降级同分类: {}", e.getMessage());
+            int safeLimit = Math.max(1, Math.min(limit, 50));
             List<Article> fallback = articleMapper.selectList(new LambdaQueryWrapper<Article>()
                     .eq(Article::getStatus, 1)
                     .ne(Article::getId, articleId)
                     .eq(target.getCategoryId() != null, Article::getCategoryId, target.getCategoryId())
-                    .last("limit " + limit));
+                    .last("limit " + safeLimit));
+            Map<Long, String> fbCats = categoryNameMap(fallback);
+            Map<Long, String> fbAuthors = authorNameMap(fallback);
             return fallback.stream()
-                    .map(a -> ArticleVO.from(a, categoryName(a.getCategoryId()), authorName(a.getAuthorId())))
+                    .map(a -> ArticleVO.from(a,
+                            fbCats.getOrDefault(a.getCategoryId(), ""),
+                            fbAuthors.getOrDefault(a.getAuthorId(), "")))
                     .toList();
         }
     }
@@ -313,6 +335,9 @@ public class SearchService {
             List<Article> slice = todo.subList(i, Math.min(i + EMBED_BATCH, todo.size()));
             List<String> texts = slice.stream().map(this::vecText).toList();
             List<List<Double>> vecs = embeddingClient.embedAll(texts);
+            if (vecs == null || vecs.size() != slice.size()) {
+                throw new IllegalStateException("向量化返回条数不一致");
+            }
             for (int j = 0; j < slice.size(); j++) {
                 articleVecCache.put(slice.get(j).getId(), toPrim(vecs.get(j)));
             }
@@ -354,9 +379,13 @@ public class SearchService {
     }
 
     private double[] toPrim(List<Double> list) {
+        if (list == null) {
+            return new double[0];
+        }
         double[] arr = new double[list.size()];
         for (int i = 0; i < arr.length; i++) {
-            arr[i] = list.get(i);
+            Double v = list.get(i);
+            arr[i] = v == null ? 0 : v;
         }
         return arr;
     }
@@ -375,8 +404,12 @@ public class SearchService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        return categoryMapper.selectBatchIds(ids).stream()
-                .collect(java.util.stream.Collectors.toMap(ArticleCategory::getId, ArticleCategory::getName));
+        Map<Long, String> map = new HashMap<>();
+        for (ArticleCategory c : categoryMapper.selectList(new LambdaQueryWrapper<ArticleCategory>()
+                .select(ArticleCategory::getId, ArticleCategory::getName).in(ArticleCategory::getId, ids))) {
+            map.put(c.getId(), c.getName());
+        }
+        return map;
     }
 
     /** 批量查作者名：一次 IN 查询替代 N 次 selectById */
@@ -389,27 +422,12 @@ public class SearchService {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        return userMapper.selectBatchIds(ids).stream()
-                .collect(java.util.stream.Collectors.toMap(User::getId,
-                        u -> u.getNickname() != null && !u.getNickname().isBlank() ? u.getNickname() : u.getUsername()));
-    }
-
-    private String categoryName(Long id) {
-        if (id == null) {
-            return "";
+        Map<Long, String> map = new HashMap<>();
+        for (User u : userMapper.selectList(new LambdaQueryWrapper<User>()
+                .select(User::getId, User::getNickname, User::getUsername).in(User::getId, ids))) {
+            map.put(u.getId(), u.getNickname() != null && !u.getNickname().isBlank()
+                    ? u.getNickname() : u.getUsername());
         }
-        ArticleCategory c = categoryMapper.selectById(id);
-        return c == null ? "" : c.getName();
-    }
-
-    private String authorName(Long id) {
-        if (id == null) {
-            return "";
-        }
-        User u = userMapper.selectById(id);
-        if (u == null) {
-            return "";
-        }
-        return u.getNickname() != null && !u.getNickname().isBlank() ? u.getNickname() : u.getUsername();
+        return map;
     }
 }

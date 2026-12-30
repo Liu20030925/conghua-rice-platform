@@ -27,9 +27,6 @@ public class RetrievalServiceClient {
     @Value("${retrieval.base-url}")
     private String baseUrl;
 
-    @Value("${retrieval.timeout}")
-    private int timeout;
-
     @Value("${app.internal-token}")
     private String internalToken;
 
@@ -63,21 +60,6 @@ public class RetrievalServiceClient {
 
     public void rebuild(List<VectorItem> items) {
         post("/rebuild", Map.of("items", items));
-    }
-
-    public boolean health() {
-        try {
-            HttpEntity<Void> entity = new HttpEntity<>(authHeaders());
-            ResponseEntity<String> resp = restTemplate.exchange(
-                    baseUrl + "/health",
-                    org.springframework.http.HttpMethod.GET,
-                    entity,
-                    String.class);
-            return resp.getStatusCode().is2xxSuccessful();
-        } catch (Exception e) {
-            log.warn("检索服务不可用: {}", e.getMessage());
-            return false;
-        }
     }
 
     private JsonNode post(String path, Map<String, Object> body) {

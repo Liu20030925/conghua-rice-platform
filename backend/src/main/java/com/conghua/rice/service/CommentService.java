@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -44,11 +45,9 @@ public class CommentService {
         List<Comment> comments = commentMapper.selectList(new LambdaQueryWrapper<Comment>()
                 .eq(Comment::getArticleId, articleId)
                 .eq(Comment::getAuditStatus, 1)
-                .orderByDesc(Comment::getCreateTime));
-        Map<Long, String> nicknames = comments.stream()
-                .map(Comment::getUserId)
-                .distinct()
-                .collect(Collectors.toMap(id -> id, this::nickname));
+                .orderByDesc(Comment::getCreateTime)
+                .last("limit 500"));
+        Map<Long, String> nicknames = nicknames(comments);
         return comments.stream().map(c -> CommentVO.from(c, nicknames.get(c.getUserId()))).collect(Collectors.toList());
     }
 
@@ -57,10 +56,7 @@ public class CommentService {
                 .eq(auditStatus != null, Comment::getAuditStatus, auditStatus)
                 .orderByDesc(Comment::getCreateTime);
         Page<Comment> page = commentMapper.selectPage(new Page<>(pageNum, pageSize), wrapper);
-        Map<Long, String> nicknames = page.getRecords().stream()
-                .map(Comment::getUserId)
-                .distinct()
-                .collect(Collectors.toMap(id -> id, this::nickname));
+        Map<Long, String> nicknames = nicknames(page.getRecords());
         return page.convert(c -> CommentVO.from(c, nicknames.get(c.getUserId())));
     }
 
@@ -75,8 +71,18 @@ public class CommentService {
         commentMapper.updateById(comment);
     }
 
-    private String nickname(Long userId) {
-        User u = userMapper.selectById(userId);
-        return u == null ? null : (u.getNickname() != null ? u.getNickname() : u.getUsername());
+    /** 批量查昵称：一次 IN 查询替代逐条 selectById；用户已删除时昵称为 null（Collectors.toMap 对 null 值会抛 NPE） */
+    private Map<Long, String> nicknames(List<Comment> comments) {
+        List<Long> ids = comments.stream().map(Comment::getUserId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, String> map = new HashMap<>();
+        if (ids.isEmpty()) {
+            return map;
+        }
+        for (User u : userMapper.selectList(new LambdaQueryWrapper<User>()
+                .select(User::getId, User::getNickname, User::getUsername).in(User::getId, ids))) {
+            map.put(u.getId(), u.getNickname() != null ? u.getNickname() : u.getUsername());
+        }
+        return map;
     }
 }

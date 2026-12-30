@@ -19,7 +19,7 @@
       <el-table-column prop="id" label="ID" width="60" />
       <el-table-column label="封面" width="96">
         <template #default="{ row }">
-          <el-image v-if="row.coverImage" :src="row.coverImage" fit="cover"
+          <el-image v-if="row.coverImage" :src="row.coverImage" alt="文章封面" fit="cover" lazy
             style="width:80px; height:45px; border-radius:3px" :preview-src-list="[row.coverImage]"
             preview-teleported hide-on-click-modal />
           <span v-else class="no-cover">无</span>
@@ -69,7 +69,7 @@
               </template>
             </el-popconfirm>
           </div>
-          <el-image v-if="form.coverImage" :src="form.coverImage" style="width:160px; margin-top:8px"
+          <el-image v-if="form.coverImage" :src="form.coverImage" alt="封面预览" style="width:160px; margin-top:8px"
             fit="cover" />
         </el-form-item>
         <el-form-item label="正文"><el-input v-model="form.content" type="textarea" :rows="8" /></el-form-item>
