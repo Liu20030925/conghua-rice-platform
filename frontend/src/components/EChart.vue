@@ -13,6 +13,7 @@ const props = defineProps({
   height: { type: String, default: '300px' }
 })
 
+const emit = defineEmits(['chart-click'])
 const el = ref(null)
 let chart = null
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -31,6 +32,7 @@ const resize = () => { chart && chart.resize() }
 onMounted(() => {
   chart = echarts.init(el.value)
   chart.setOption(withMotionContract(props.option), true)
+  chart.on('click', (params) => emit('chart-click', params))
   window.addEventListener('resize', resize)
 })
 

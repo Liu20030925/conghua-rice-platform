@@ -12,7 +12,7 @@
         <ellipse cx="43" cy="96" rx="5" ry="11" transform="rotate(24 43 96)" />
       </g>
     </svg>
-    <div class="identity-avatar">
+    <div class="identity-avatar" data-depth style="--depth:26px">
       <el-upload :show-file-list="false" accept="image/jpeg,image/png,image/webp"
         :before-upload="beforeAvatar" :http-request="uploadAvatar" class="avatar-uploader">
         <div class="avatar-wrap">
@@ -37,11 +37,11 @@
     </div>
 
     <div class="identity-ledger">
-      <div class="ink-tile"><i class="ear-ico" aria-hidden="true"><svg viewBox="0 0 14 20"><path class="s" d="M7 1C6.4 7 6 13 5 19"/><ellipse class="g" cx="4.6" cy="4" rx="1.8" ry="3.4" transform="rotate(-22 4.6 4)"/><ellipse class="g" cx="8.6" cy="3" rx="1.8" ry="3.4" transform="rotate(16 8.6 3)"/><ellipse class="g" cx="4.2" cy="9" rx="1.8" ry="3.4" transform="rotate(-20 4.2 9)"/><ellipse class="g" cx="8.2" cy="8" rx="1.8" ry="3.4" transform="rotate(14 8.2 8)"/></svg></i><b ref="statPoints" class="font-display">{{ isAdmin ? '—' : (user?.points ?? 0) }}</b><span>{{ isAdmin ? '积分（不计）' : '当前积分' }}</span></div>
+      <div class="ink-tile" v-tilt="{ max: 8, lift: 7 }"><i class="ear-ico" data-depth style="--depth:30px" aria-hidden="true"><svg viewBox="0 0 14 20"><path class="s" d="M7 1C6.4 7 6 13 5 19"/><ellipse class="g" cx="4.6" cy="4" rx="1.8" ry="3.4" transform="rotate(-22 4.6 4)"/><ellipse class="g" cx="8.6" cy="3" rx="1.8" ry="3.4" transform="rotate(16 8.6 3)"/><ellipse class="g" cx="4.2" cy="9" rx="1.8" ry="3.4" transform="rotate(-20 4.2 9)"/><ellipse class="g" cx="8.2" cy="8" rx="1.8" ry="3.4" transform="rotate(14 8.2 8)"/></svg></i><b ref="statPoints" class="font-display">{{ isAdmin ? '—' : (user?.points ?? 0) }}</b><span>{{ isAdmin ? '积分（不计）' : '当前积分' }}</span></div>
       <i aria-hidden="true"></i>
-      <div class="ink-tile"><i class="ear-ico" aria-hidden="true"><svg viewBox="0 0 14 20"><path class="s" d="M7 1C6.4 7 6 13 5 19"/><ellipse class="g" cx="4.6" cy="4" rx="1.8" ry="3.4" transform="rotate(-22 4.6 4)"/><ellipse class="g" cx="8.6" cy="3" rx="1.8" ry="3.4" transform="rotate(16 8.6 3)"/><ellipse class="g" cx="4.2" cy="9" rx="1.8" ry="3.4" transform="rotate(-20 4.2 9)"/><ellipse class="g" cx="8.2" cy="8" rx="1.8" ry="3.4" transform="rotate(14 8.2 8)"/></svg></i><b ref="statQa" class="font-display">{{ total }}</b><span>问答记录</span></div>
+      <div class="ink-tile" v-tilt="{ max: 8, lift: 7 }"><i class="ear-ico" data-depth style="--depth:30px" aria-hidden="true"><svg viewBox="0 0 14 20"><path class="s" d="M7 1C6.4 7 6 13 5 19"/><ellipse class="g" cx="4.6" cy="4" rx="1.8" ry="3.4" transform="rotate(-22 4.6 4)"/><ellipse class="g" cx="8.6" cy="3" rx="1.8" ry="3.4" transform="rotate(16 8.6 3)"/><ellipse class="g" cx="4.2" cy="9" rx="1.8" ry="3.4" transform="rotate(-20 4.2 9)"/><ellipse class="g" cx="8.2" cy="8" rx="1.8" ry="3.4" transform="rotate(14 8.2 8)"/></svg></i><b ref="statQa" class="font-display">{{ total }}</b><span>问答记录</span></div>
       <i aria-hidden="true"></i>
-      <div class="ink-tile"><i class="ear-ico" aria-hidden="true"><svg viewBox="0 0 14 20"><path class="s" d="M7 1C6.4 7 6 13 5 19"/><ellipse class="g" cx="4.6" cy="4" rx="1.8" ry="3.4" transform="rotate(-22 4.6 4)"/><ellipse class="g" cx="8.6" cy="3" rx="1.8" ry="3.4" transform="rotate(16 8.6 3)"/><ellipse class="g" cx="4.2" cy="9" rx="1.8" ry="3.4" transform="rotate(-20 4.2 9)"/><ellipse class="g" cx="8.2" cy="8" rx="1.8" ry="3.4" transform="rotate(14 8.2 8)"/></svg></i><b ref="statAnswered" class="font-display">{{ totalAnswered }}</b><span>累计答题</span></div>
+      <div class="ink-tile" v-tilt="{ max: 8, lift: 7 }"><i class="ear-ico" data-depth style="--depth:30px" aria-hidden="true"><svg viewBox="0 0 14 20"><path class="s" d="M7 1C6.4 7 6 13 5 19"/><ellipse class="g" cx="4.6" cy="4" rx="1.8" ry="3.4" transform="rotate(-22 4.6 4)"/><ellipse class="g" cx="8.6" cy="3" rx="1.8" ry="3.4" transform="rotate(16 8.6 3)"/><ellipse class="g" cx="4.2" cy="9" rx="1.8" ry="3.4" transform="rotate(-20 4.2 9)"/><ellipse class="g" cx="8.2" cy="8" rx="1.8" ry="3.4" transform="rotate(14 8.2 8)"/></svg></i><b ref="statAnswered" class="font-display">{{ totalAnswered }}</b><span>累计答题</span></div>
       <span class="ledger-seal font-callig" aria-hidden="true">档</span>
     </div>
   </section>
@@ -197,5 +197,45 @@ defineExpose({ statPoints, statQa, statAnswered })
 .learning-link small{color:var(--ink-3);font-size:11px}
 @media (max-width:680px){.identity-ledger{flex-wrap:wrap}.ledger-seal{margin:8px auto}}
 @media (prefers-reduced-motion:reduce){.ledger-seal{animation:none}.learning-link:hover,.avatar-wrap:hover .avatar{transform:none}}
+
+
+/* ===== 归仓 3D：身份卡如仓牌粮票，账册格如稻穗徽章 ===== */
+.identity-hero{
+  background-image:
+    radial-gradient(circle at 12% 18%,rgba(208,165,95,.20),transparent 34%),
+    radial-gradient(rgba(143,106,44,.13) 1px,transparent 1.6px),
+    linear-gradient(100deg,rgba(235,226,205,.55),transparent 36%);
+  background-size:auto,18px 18px,auto;
+  box-shadow:0 22px 38px -26px rgba(33,31,25,.55),inset 0 0 0 5px rgba(253,250,241,.65),inset 0 0 0 6px rgba(143,106,44,.35);
+}
+/* 仓牌顶沿：稻金压条 + 两端铆钉 */
+.identity-hero::before{content:"";position:absolute;top:0;left:0;right:0;height:7px;pointer-events:none;
+  background:
+    radial-gradient(circle at 18px 50%,#8f6a2c 2.2px,transparent 2.8px),
+    radial-gradient(circle at calc(100% - 18px) 50%,#8f6a2c 2.2px,transparent 2.8px),
+    linear-gradient(90deg,var(--green-deep),#d0a55f 55%,var(--green-deep));}
+.identity-avatar{transform-style:preserve-3d}
+.avatar-wrap::after{content:"";position:absolute;inset:-13px;border:1px dashed rgba(143,106,44,.55);border-radius:50%;pointer-events:none;animation:bin-ring 26s linear infinite}
+@keyframes bin-ring{to{transform:rotate(360deg)}}
+.identity-name-row h2{text-shadow:0 2px 0 rgba(208,165,95,.35)}
+/* 账册格：深绿仓板上的稻穗徽章，悬停浮起发金光 */
+.identity-ledger{perspective:900px;background-image:repeating-linear-gradient(90deg,rgba(253,250,241,.045) 0 2px,transparent 2px 26px),linear-gradient(160deg,#2c3f2d,#1e2d20)}
+.identity-ledger .ink-tile{position:relative;border-radius:3px;transition:background .3s var(--ease-out)}
+.identity-ledger .ink-tile::before{content:"";position:absolute;inset:5px;border:1px solid rgba(227,200,148,.28);border-radius:2px;pointer-events:none;transition:border-color .3s}
+.identity-ledger .ink-tile:hover{background:rgba(208,165,95,.12)}
+.identity-ledger .ink-tile:hover::before{border-color:rgba(240,220,176,.75)}
+.identity-ledger .ear-ico{filter:drop-shadow(0 0 5px rgba(240,220,176,.0));transition:filter .3s}
+.identity-ledger .ink-tile:hover .ear-ico{filter:drop-shadow(0 0 6px rgba(240,220,176,.85))}
+.identity-ledger b{text-shadow:0 0 14px rgba(240,220,176,.28)}
+.ledger-seal{box-shadow:0 8px 16px -8px rgba(166,51,31,.65),inset 0 0 0 1px rgba(166,51,31,.25)}
+/* 学习入口：仓门木牌，悬停掀起 */
+.learning-index{perspective:1100px}
+.learning-link{transform-origin:50% 100%}
+.learning-link:hover{transform:translateY(-3px) rotateX(4deg);box-shadow:0 16px 24px -18px rgba(33,31,25,.6)}
+@media (prefers-reduced-motion:reduce){
+  .avatar-wrap::after{animation:none}
+  .learning-link:hover{transform:none}
+  .identity-ledger .ink-tile,.identity-ledger .ear-ico{transition:none}
+}
 
 </style>

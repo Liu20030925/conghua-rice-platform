@@ -52,13 +52,13 @@
 
     <!-- 头条特写：首篇全宽 -->
     <template v-if="list.length">
-      <router-link :to="`/article/${list[0].id}`" class="featured fx-card shape-scroll"
+      <router-link :to="`/article/${list[0].id}`" class="featured fx-card shape-scroll" v-tilt="{ max: 4, lift: 5 }"
         v-gather="{ dir: 'up', fx: 'zoom', delay: 80 }">
         <div class="f-cover">
           <img :src="list[0].coverImage || '/images/banner-dawn.webp'" :alt="list[0].title" loading="lazy" decoding="async" />
-          <span class="f-badge">本期头条</span>
+          <span class="f-badge" data-depth style="--depth:36px">本期头条</span>
         </div>
-        <div class="f-body">
+        <div class="f-body" data-depth style="--depth:22px">
           <span class="f-cat">{{ list[0].categoryName }}</span>
           <h2 class="font-display">{{ list[0].title }}</h2>
           <p class="f-digest">{{ list[0].summary || '从田间到餐桌，一篇讲透。' }}</p>
@@ -71,13 +71,13 @@
       </router-link>
 
       <div class="grid">
-        <router-link v-for="(a, i) in list.slice(1)" :key="a.id" :to="`/article/${a.id}`" class="card fx-card"
+        <router-link v-for="(a, i) in list.slice(1)" :key="a.id" :to="`/article/${a.id}`" class="card fx-card" v-tilt="{ max: 6, lift: 6 }"
           v-gather="{ dir: i % 2 ? 'right' : 'left', fx: 'fly', delay: 60 + i * 60 }">
           <div class="cover">
             <img :src="a.coverImage || '/images/banner-dawn.webp'" :alt="a.title" loading="lazy" decoding="async" />
-            <span v-if="a.categoryName" class="cat-tag">{{ a.categoryName }}</span>
+            <span v-if="a.categoryName" class="cat-tag" data-depth style="--depth:32px">{{ a.categoryName }}</span>
           </div>
-          <div class="body">
+          <div class="body" data-depth style="--depth:20px">
             <h3 class="font-display">{{ a.title }}</h3>
             <p class="digest">{{ a.summary || '从田间到餐桌，一篇讲透。' }}</p>
             <div class="meta">
@@ -100,16 +100,24 @@
     <StageDrawer v-model="moreOpen" title="栏目总览" kicker="ARCHIVE INDEX · 栏目索引" theme="paper-drawer" handle="栏目总览">
       <section class="sd-sec">
         <p class="sd-sec-t">栏目分布 <b>{{ catRows.length ? `按 ${catTotal} 篇在册统计` : '统计加载中…' }}</b></p>
-        <EChart v-if="moreOpen && catRows.length" :option="catOption" height="236px" />
+        <EChart v-if="moreOpen && catRows.length" :option="catOption" height="252px" @chart-click="onSliceClick" />
       </section>
       <section class="sd-sec">
         <p class="sd-sec-t">按栏目浏览 <b>点击即筛选</b></p>
         <button type="button" class="sd-row" :class="{ on: !categoryId }" @click="pickFromDrawer(null)">
-          <b>ALL</b><span>全部栏目</span><em>{{ catTotal || total }} 篇</em>
+          <i class="sd-chip all" aria-hidden="true"></i>
+          <b>ALL</b><span>全部栏目</span>
+          <span class="sd-bar" aria-hidden="true"><i style="width:100%"></i></span>
+          <em>{{ catTotal || total }} 篇</em>
         </button>
         <button v-for="(c, i) in catRows" :key="c.id" type="button" class="sd-row"
           :class="{ on: categoryId === c.id }" @click="pickFromDrawer(c.id)">
-          <b>{{ String(i + 1).padStart(2, '0') }}</b><span>{{ c.name }}</span><em>{{ c.count }} 篇</em>
+          <i class="sd-chip" :style="{ background: CAT_COLORS[i % CAT_COLORS.length] }" aria-hidden="true"></i>
+          <b>{{ String(i + 1).padStart(2, '0') }}</b><span>{{ c.name }}</span>
+          <span class="sd-bar" aria-hidden="true">
+            <i :style="{ width: (catTotal ? Math.round(c.count / catTotal * 100) : 0) + '%', background: CAT_COLORS[i % CAT_COLORS.length] }"></i>
+          </span>
+          <em>{{ c.count }} 篇</em>
         </button>
       </section>
       <section class="sd-sec">
@@ -134,19 +142,42 @@ const EChart = defineAsyncComponent(() => import('../components/EChart.vue'))
 const moreOpen = ref(false)
 const catRows = ref([])
 const catTotal = computed(() => catRows.value.reduce((s, c) => s + c.count, 0))
+/* 稻田色系：与全站墨田长卷一致，同明度暖色 */
+const CAT_COLORS = ['#c99a4a', '#7a9a6d', '#a6331f', '#4a6b6f', '#b07a3f', '#8a7a4a']
 const catOption = computed(() => ({
   backgroundColor: 'transparent',
-  tooltip: { trigger: 'item', backgroundColor: 'rgba(20,16,10,.96)', borderColor: 'rgba(241,215,168,.35)', textStyle: { color: '#f1d7a8', fontSize: 12 } },
+  color: CAT_COLORS,
+  tooltip: {
+    trigger: 'item',
+    backgroundColor: 'rgba(253,250,241,.97)', borderColor: 'rgba(143,106,44,.45)', borderWidth: 1,
+    textStyle: { color: '#211f19', fontSize: 12 },
+    formatter: (p) => `${p.name} · ${p.value} 篇（${p.percent}%）`
+  },
+  title: {
+    text: String(catTotal.value),
+    subtext: '篇在册',
+    left: 'center', top: '42%',
+    textStyle: { color: '#211f19', fontSize: 30, fontWeight: 700, fontFamily: 'Georgia, serif' },
+    subtextStyle: { color: '#6b5d43', fontSize: 11 },
+    itemGap: 2
+  },
   series: [{
-    type: 'pie', radius: ['52%', '78%'], center: ['50%', '50%'],
+    type: 'pie', radius: ['46%', '70%'], center: ['50%', '50%'],
     avoidLabelOverlap: true, padAngle: 1.5,
-    itemStyle: { borderColor: '#0b0906', borderWidth: 2 },
-    label: { color: 'rgba(238,246,251,.7)', fontSize: 11, formatter: '{b}\n{c} 篇' },
-    labelLine: { lineStyle: { color: 'rgba(241,215,168,.35)' }, length: 10, length2: 8 },
-    emphasis: { scale: true, scaleSize: 6, label: { color: '#fff' } },
-    data: catRows.value.map((c) => ({ name: c.name, value: c.count }))
+    itemStyle: { borderColor: '#fdfaf1', borderWidth: 2.5, borderRadius: 3 },
+    label: { color: '#2a261f', fontSize: 12, lineHeight: 16, formatter: '{b}\n{c} 篇' },
+    labelLine: { lineStyle: { color: 'rgba(143,106,44,.55)', width: 1 }, length: 12, length2: 10, smooth: true },
+    emphasis: { scale: true, scaleSize: 5, label: { color: '#211f19', fontWeight: 700 } },
+    data: catRows.value.map((c, i) => ({
+      name: c.name, value: c.count,
+      itemStyle: { color: CAT_COLORS[i % CAT_COLORS.length] }
+    }))
   }]
 }))
+const onSliceClick = (params) => {
+  const hit = catRows.value[params.dataIndex]
+  if (hit) pickFromDrawer(hit.id)
+}
 const pickFromDrawer = (id) => { pickCat(id); moreOpen.value = false }
 const loadCatStats = async () => {
   try {
@@ -513,4 +544,59 @@ onBeforeUnmount(() => {
 @media(max-width:640px){.il-name{letter-spacing:.18em}.il-no{display:none}.f-body{padding:18px}.body{padding-right:30px}}
 @media(prefers-reduced-motion:reduce){.featured{animation:none}.featured,.card,.f-cover img,.cover img{transition:none}.featured:hover,.card:hover{transform:none}}
 
+
+/* ===== 栏目总览侧栏重做（纸本抽屉内） ===== */
+.sd-sec { padding: 16px 2px 18px; border-bottom: 1px solid rgba(33, 31, 25, .12); }
+.sd-sec > .sd-sec-t {
+  color: #55401a; font-size: 11px; letter-spacing: .24em;
+  margin-bottom: 12px;
+}
+.sd-sec > .sd-sec-t b { color: #6b5d43; letter-spacing: .04em; }
+.sd-note { color: #443e30; font-size: 12.5px; line-height: 1.9; }
+.sd-row {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 48px;
+  padding: 7px 12px;
+  border: 1px solid transparent; border-radius: 4px;
+  background: transparent; cursor: pointer; text-align: left;
+  color: #2a261f; font-size: 13.5px;
+  transition: transform .22s var(--ease-out), background .2s, border-color .2s, box-shadow .22s;
+}
+.sd-row + .sd-row { margin-top: 4px; }
+.sd-row:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 253, 246, .85);
+  border-color: rgba(143, 106, 44, .35);
+  box-shadow: 0 10px 18px -14px rgba(88, 64, 20, .55);
+  padding-left: 12px;
+}
+.sd-row.on {
+  background: linear-gradient(90deg, rgba(61, 81, 56, .14), rgba(208, 165, 95, .1));
+  border-color: rgba(61, 81, 56, .45);
+  color: #211f19; font-weight: 700;
+  box-shadow: inset 3px 0 0 #3d5138;
+}
+.sd-chip {
+  flex: none; width: 12px; height: 12px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(33, 31, 25, .18);
+  transform: rotate(-4deg);
+}
+.sd-chip.all { background: linear-gradient(135deg, #c99a4a, #7a9a6d); }
+.sd-row > b { flex: none; width: 24px; color: #6b5d43; font-family: var(--mono); font-weight: 400; font-size: 10px; }
+.sd-row.on > b { color: #a6331f; font-weight: 700; }
+.sd-row > span:not(.sd-bar) { flex: none; min-width: 72px; }
+.sd-bar {
+  flex: 1; min-width: 40px; height: 5px;
+  border-radius: 99px;
+  background: rgba(33, 31, 25, .09);
+  overflow: hidden;
+}
+.sd-bar i { display: block; height: 100%; border-radius: 99px; background: #c99a4a; }
+.sd-row > em { flex: none; font-style: normal; color: #55401a; font-family: var(--mono); font-size: 11px; }
+.sd-row:focus-visible { outline: 2px solid #a6331f; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .sd-row { transition: none; }
+  .sd-row:hover { transform: none; }
+}
 </style>

@@ -19,6 +19,7 @@
         </transition>
       </router-view>
     </main>
+    <AmbientField />
     <ConsumerFooter :is-home="isHome" @back-top="backToTop" />
   </div>
 </template>
@@ -31,6 +32,7 @@ import { logout } from '../api'
 import ConsumerNav from '../components/ConsumerNav.vue'
 import ConsumerMobileNav from '../components/ConsumerMobileNav.vue'
 import ConsumerFooter from '../components/ConsumerFooter.vue'
+import AmbientField from '../components/AmbientField.vue'
 const store = useUserStore()
 const route = useRoute()
 const router = useRouter()

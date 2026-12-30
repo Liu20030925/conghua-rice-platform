@@ -1,6 +1,6 @@
 <template>
   <!-- 从化区全息图：ECharts 的 geo + effectScatter。
-       区界、涟漪、缩放拖拽、点击命中都由它承担；科幻感靠外面这几层光效叠出来。 -->
+       区界、涟漪、点击命中都由它承担；冷青全息区界、基地光点。 -->
   <div class="holo" :class="{ 'is-ready': ready }">
     <div ref="box" class="holo-chart"></div>
 
@@ -21,7 +21,7 @@
       <b>CONGHUA</b> · 23°32′N 113°35′E · {{ sites.length }} SITES
     </span>
 
-    <p v-if="!ready" class="holo-loading mono">正在投影…</p>
+    <p v-if="!ready" class="holo-loading mono">正在载入全息投影…</p>
   </div>
 </template>
 
@@ -75,16 +75,16 @@ const option = () => ({
   animationEasing: 'cubicOut',
   tooltip: {
     trigger: 'item',
-    backgroundColor: 'rgba(5, 17, 25, .92)',
-    borderColor: 'rgba(120, 230, 250, .45)',
+    backgroundColor: 'rgba(5,17,25, .94)',
+    borderColor: 'rgba(58,182,206, .55)',
     borderWidth: 1,
     padding: [8, 11],
     textStyle: { color: '#dff6ff', fontSize: 12 },
-    extraCssText: 'box-shadow: 0 0 24px rgba(60,200,230,.25); border-radius: 2px;',
+    extraCssText: 'box-shadow: 0 10px 24px -14px rgba(0,0,0,.85); border-radius: 3px;',
     formatter: (p) => {
       const b = p.data && p.data.base
       if (!b) return ''
-      return `<b style="color:#ffe9c6">${b.name}</b><br/><span style="color:#8fc8dc">${b.address || '广州市从化区'}</span>`
+      return `<b style="color:#6edcf5">${b.name}</b><br/><span style="color:#b9dcea">${b.address || '广州市从化区'}</span>`
     }
   },
   geo: {
@@ -97,19 +97,19 @@ const option = () => ({
       areaColor: {
         type: 'linear', x: 0, y: 0, x2: 0.55, y2: 1,
         colorStops: [
-          { offset: 0, color: 'rgba(58, 182, 206, .66)' },
-          { offset: 0.55, color: 'rgba(30, 120, 148, .56)' },
-          { offset: 1, color: 'rgba(14, 64, 88, .5)' }
+          { offset: 0, color: 'rgba(58,182,206, .4)' },
+          { offset: 0.55, color: 'rgba(58,170,210, .34)' },
+          { offset: 1, color: 'rgba(30,120,160, .38)' }
         ]
       },
-      borderColor: 'rgba(158, 248, 255, .95)',
-      borderWidth: 1.6,
-      shadowColor: 'rgba(80, 226, 255, .85)',
-      shadowBlur: 20
+      borderColor: 'rgba(158,248,255, .92)',
+      borderWidth: 1.4,
+      shadowColor: 'rgba(58,182,206, .45)',
+      shadowBlur: 8
     },
     emphasis: {
       disabled: false,
-      itemStyle: { areaColor: 'rgba(124, 240, 255, .28)' },
+      itemStyle: { areaColor: 'rgba(110,220,245, .22)' },
       label: { show: false }
     },
     select: { disabled: true },
@@ -123,10 +123,10 @@ const option = () => ({
       rippleEffect: { brushType: 'stroke', scale: 3.6, period: 4.2, number: 2 },
       symbolSize: 9,
       itemStyle: {
-        color: '#ffe6b8',
-        shadowBlur: 14,
-        shadowColor: 'rgba(255, 190, 110, .95)',
-        borderColor: 'rgba(255, 216, 158, .55)',
+        color: '#9ef8ff',
+        shadowBlur: 8,
+        shadowColor: 'rgba(110,220,245, .95)',
+        borderColor: 'rgba(223,246,255, .65)',
         borderWidth: 1.4
       },
       label: {
@@ -134,7 +134,7 @@ const option = () => ({
         position: 'top',
         distance: 7,
         formatter: (p) => String(p.dataIndex + 1).padStart(2, '0'),
-        color: 'rgba(255, 232, 196, .78)',
+        color: 'rgba(223,246,255, .85)',
         fontFamily: 'monospace',
         fontSize: 10
       },
@@ -155,9 +155,11 @@ const option = () => ({
       rippleEffect: { brushType: 'stroke', scale: 5.4, period: 2.6, number: 3 },
       symbolSize: 17,
       itemStyle: {
-        color: '#fffaf0',
-        shadowBlur: 26,
-        shadowColor: 'rgba(255, 206, 120, 1)'
+        color: '#e0704f',
+        shadowBlur: 14,
+        shadowColor: 'rgba(224, 112, 79, .95)',
+        borderColor: '#dff6ff',
+        borderWidth: 2.2
       },
       /* 选中那处挂一枚名牌，省得回右侧卡片找名字 */
       label: {
@@ -165,11 +167,11 @@ const option = () => ({
         position: 'bottom',
         distance: 14,
         formatter: (p) => (p.data && p.data.name) || '',
-        color: '#ffeccd',
+        color: '#dff6ff',
         fontSize: 11,
         fontFamily: 'inherit',
-        backgroundColor: 'rgba(5, 16, 24, .84)',
-        borderColor: 'rgba(255, 206, 140, .42)',
+        backgroundColor: 'rgba(5,17,25, .92)',
+        borderColor: 'rgba(58,182,206, .6)',
         borderWidth: 1,
         borderRadius: 2,
         padding: [4, 8]
@@ -282,9 +284,10 @@ onBeforeUnmount(() => {
   height: 100%;
   min-height: 380px;
   opacity: 0;
-  transition: opacity .9s var(--ease-out);
+  transform: scale(.986);
+  transition: opacity .9s var(--ease-out), transform .9s var(--ease-out);
 }
-.holo.is-ready { opacity: 1; }
+.holo.is-ready { opacity: 1; transform: none; }
 .holo-chart { position: absolute; inset: 0; }
 
 /* 底纹：极淡的点阵，舞台的空处不至于是一块死黑 */
@@ -292,7 +295,7 @@ onBeforeUnmount(() => {
   content: ""; position: absolute; inset: 0;
   z-index: 0;
   pointer-events: none;
-  background-image: radial-gradient(rgba(110, 210, 235, .16) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(58,182,206, .15) 1px, transparent 1px);
   background-size: 26px 26px;
   -webkit-mask-image: radial-gradient(ellipse 76% 76% at 50% 48%, #000 30%, transparent 82%);
   mask-image: radial-gradient(ellipse 76% 76% at 50% 48%, #000 30%, transparent 82%);
@@ -300,17 +303,17 @@ onBeforeUnmount(() => {
 }
 .holo-chart :deep(canvas) { outline: none; }
 
-/* 扫描带：一条很淡的横向光，慢慢自上而下扫过 */
+/* 扫描光带：一条很淡的青色横光，慢慢自上而下漫过舆图 */
 .holo-scan {
   position: absolute; left: 4%; right: 4%; top: 0;
   height: 46%;
   z-index: 2;
   pointer-events: none;
   background: linear-gradient(180deg,
-    rgba(120, 236, 255, 0) 0%,
-    rgba(120, 236, 255, .05) 62%,
-    rgba(150, 246, 255, .14) 88%,
-    rgba(120, 236, 255, 0) 100%);
+    rgba(110,220,245, 0) 0%,
+    rgba(110,220,245, .045) 62%,
+    rgba(158,248,255, .12) 88%,
+    rgba(110,220,245, 0) 100%);
   mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
   animation: holo-scan 7.5s cubic-bezier(.45, 0, .55, 1) infinite;
 }
@@ -321,7 +324,7 @@ onBeforeUnmount(() => {
   100% { transform: translateY(220%); opacity: 0; }
 }
 
-/* 底座：地面上那圈投出来的光 */
+/* 底座：舆图下漫开的青光 */
 .holo-base {
   position: absolute; left: 12%; right: 12%; bottom: 1%;
   height: 22%;
@@ -329,9 +332,9 @@ onBeforeUnmount(() => {
   pointer-events: none;
   border-radius: 50%;
   background: radial-gradient(ellipse at center,
-    rgba(72, 214, 232, .22) 0%,
-    rgba(40, 140, 170, .08) 45%,
-    rgba(10, 30, 42, 0) 72%);
+    rgba(58,182,206, .2) 0%,
+    rgba(30,120,160, .08) 45%,
+    rgba(5,13,20, 0) 72%);
   filter: blur(8px);
 }
 
@@ -343,7 +346,7 @@ onBeforeUnmount(() => {
 }
 .holo-ticks path {
   fill: none;
-  stroke: rgba(130, 226, 244, .4);
+  stroke: rgba(58,182,206, .5);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
@@ -352,17 +355,17 @@ onBeforeUnmount(() => {
   position: absolute; left: 10px; bottom: 6px;
   display: none;
   z-index: 3;
-  color: rgba(150, 226, 240, .48);
+  color: rgba(190,225,240, .62);
   font-size: 9px; letter-spacing: .16em;
   pointer-events: none;
 }
-.holo-hud b { color: rgba(198, 248, 255, .85); font-weight: 400; letter-spacing: .22em; }
+.holo-hud b { color: rgba(110,220,245, .9); font-weight: 400; letter-spacing: .22em; }
 
 .holo-loading {
   position: absolute; inset: 0;
   display: grid; place-items: center;
   margin: 0;
-  color: rgba(150, 226, 240, .5);
+  color: rgba(110,220,245, .75);
   font-size: 10px; letter-spacing: .22em;
 }
 
@@ -372,6 +375,7 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .holo { transition: none; transform: none; }
   .holo-scan { animation: none; opacity: .3; transform: translateY(70%); }
 }
 </style>

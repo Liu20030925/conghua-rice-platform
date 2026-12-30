@@ -61,12 +61,12 @@
                 <button type="button" @click="stepStage(1)" aria-label="下一个生长阶段">→</button>
               </div>
             </div>
-            <figure class="stage-media">
+            <figure class="stage-media" v-tilt="{ max: 5, lift: 5 }">
               <transition name="stage-image" mode="out-in">
                 <img :key="currentStage.image" :src="currentStage.image" :alt="currentStage.alt" loading="lazy" decoding="async">
               </transition>
               <span class="stage-wash" aria-hidden="true"></span>
-              <figcaption class="mono">从化稻作 / {{ currentStage.name }} / DAY {{ currentStage.day }}</figcaption>
+              <figcaption class="mono" data-depth style="--depth:30px">从化稻作 / {{ currentStage.name }} / DAY {{ currentStage.day }}</figcaption>
             </figure>
           </div>
 
@@ -276,8 +276,9 @@ const stepStage = (direction) => {
 
 /* 图版按固定比例裁切：图片自身的长宽比不再决定整块面板的高度 */
 .stage-media { position: relative; margin: 0; aspect-ratio: 16 / 9; max-height: 36vh; overflow: hidden; box-shadow: var(--shadow-soft); border: 1px solid var(--line); }
-.stage-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(.42) sepia(.1) saturate(.78) brightness(.92); }
-.stage-wash { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(23, 22, 16, .2), transparent 40%, rgba(23, 22, 16, .5)); }
+.stage-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(.05) sepia(.04) saturate(1.05) brightness(1.01); background: linear-gradient(135deg, #efe3c2, #e2d3ac); transition: transform 1.2s var(--ease-out), filter .8s; }
+.stage-media:hover img { transform: scale(1.03); filter: grayscale(0) saturate(1.1) brightness(1.02); }
+.stage-wash { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(23, 22, 16, .08), transparent 40%, rgba(23, 22, 16, .3)); }
 .stage-media figcaption { position: absolute; right: 16px; bottom: 14px; z-index: 2; padding: 5px 9px; background: rgba(23, 22, 16, .82); color: rgba(250, 246, 234, .85); font-size: 9px; letter-spacing: .14em; }
 .stage-image-enter-active, .stage-image-leave-active { transition: opacity .46s var(--ease-out), filter .46s, transform .46s; }
 .stage-image-enter-from { opacity: 0; filter: blur(12px); transform: scale(1.03); }
@@ -365,4 +366,45 @@ const stepStage = (direction) => {
 @media (max-width: 560px) {
   .stage-tabs button span { display: none; }
 }
+
+/* ===== 3D 增强：抽穗阶梯 / 刻度生长 / 图版金泽 ===== */
+.stage-tabs button { transition: transform .4s var(--ease-out), color .25s, background .25s, box-shadow .4s; }
+.stage-tabs button:nth-child(2) { transform: translateY(-3px); }
+.stage-tabs button:nth-child(3) { transform: translateY(-6px); }
+.stage-tabs button:nth-child(4) { transform: translateY(-9px); }
+.stage-tabs button:nth-child(5) { transform: translateY(-12px); }
+.stage-tabs button:hover { transform: translateY(-14px); }
+.stage-tabs button.active {
+  background: linear-gradient(180deg, rgba(208,165,95,.22), rgba(208,165,95,.06));
+  box-shadow: 0 14px 22px -12px rgba(140,100,30,.6), inset 0 1px 0 rgba(255,244,214,.7);
+  text-shadow: 0 0 14px rgba(208,165,95,.55);
+}
+.stage-scale i { transition: background .4s, box-shadow .4s, height .4s; }
+.stage-scale span.on i {
+  height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg, #8fb573, #d0a55f, #e8c476);
+  box-shadow: 0 0 12px rgba(208,165,95,.65);
+}
+.stage-scale span.on b { text-shadow: 0 0 12px rgba(208,165,95,.6); }
+.stage-media::after {
+  content: ""; position: absolute; top: -20%; bottom: -20%; left: -45%; width: 34%;
+  background: linear-gradient(100deg, transparent, rgba(255,236,190,.34), transparent);
+  transform: skewX(-16deg); pointer-events: none; z-index: 3;
+  transition: left 1s var(--ease-out);
+}
+.stage-media:hover::after { left: 118%; }
+.stage-day { text-shadow: 0 0 16px rgba(208,165,95,.5); }
+.compare-row { transition: transform .35s var(--ease-out), background .35s; }
+.compare-row:not(.compare-row-head):hover {
+  transform: perspective(800px) rotateX(2.5deg) translateY(-2px);
+  background: rgba(208,165,95,.07);
+}
+.stage-controls button { transition: transform .3s var(--ease-out), border-color .25s, background .25s, box-shadow .3s; }
+.stage-controls button:hover { transform: translateY(-3px); box-shadow: 0 10px 18px -10px rgba(74,54,18,.55); }
+@media (prefers-reduced-motion: reduce) {
+  .stage-tabs button, .stage-tabs button:hover { transform: none; }
+  .stage-media::after { display: none; }
+  .compare-row:hover, .stage-controls button:hover { transform: none; }
+}
+
 </style>

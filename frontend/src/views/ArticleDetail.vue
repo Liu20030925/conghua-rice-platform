@@ -23,14 +23,13 @@
       </div>
       <div class="cover" v-if="article.coverImage">
         <el-image :src="article.coverImage" :alt="article.title" fit="cover" class="cover-img" />
-        <span class="cover-veil sig-curtain" aria-hidden="true"></span>
       </div>
       <!-- eslint-disable-next-line vue/no-v-html -- 正文已经 DOMPurify.sanitize 消毒（USE_PROFILES: html） -->
       <div class="content" v-html="sanitizedContent"></div>
       <div class="orn" aria-hidden="true">— ◆ —</div>
 
       <!-- AI 划重点 -->
-      <div class="hl-card">
+      <div class="hl-card" v-tilt="{ max: 2.5, lift: 4 }">
         <div class="hl-head">
           <span class="hl-title">AI 划重点</span>
           <button class="hl-btn" :disabled="hlLoading" @click="loadHighlight">
@@ -97,12 +96,12 @@
         <span class="r-sub">基于语义相似度推荐</span>
       </h3>
       <div class="r-grid">
-        <router-link v-for="(r, i) in related" :key="r.id" :to="`/article/${r.id}`" class="r-item fx-card"
+        <router-link v-for="(r, i) in related" :key="r.id" :to="`/article/${r.id}`" class="r-item fx-card" v-tilt="{ max: 6, lift: 7 }"
           v-gather="{ dir: i % 2 ? 'right' : 'left', fx: 'fly', delay: 100 + i * 60 }">
           <div class="r-cover">
             <img v-if="r.coverImage" :src="r.coverImage" :alt="r.title" loading="lazy" decoding="async" />
           </div>
-          <div class="r-body">
+          <div class="r-body" data-depth style="--depth:18px">
             <h4>{{ r.title }}</h4>
             <span class="r-meta">{{ r.categoryName }} · {{ r.viewCount || 0 }} 阅读</span>
           </div>
@@ -458,4 +457,74 @@ onMounted(load)
 @media(max-width:640px){.main-card{padding:22px 18px}.comment-card,.related-card{padding:20px 16px}.content{font-size:15.5px}.content :deep(blockquote){margin-left:0;padding-left:48px}}
 @media(prefers-reduced-motion:reduce){.read-progress span{animation:none;transform:scaleX(.04)}.r-item,.cover :deep(img){transition:none}.r-item:hover{transform:none}}
 
+
+/* ===== 读卷 3D：封面装裱、进度金线如田埂流溪、印章式点赞收藏 ===== */
+/* 阅读进度：稻金水流沿田埂金线流动，带水光 */
+.read-progress{height:4px;background:repeating-linear-gradient(90deg,rgba(61,81,56,.22) 0 14px,rgba(61,81,56,.1) 14px 28px)}
+.read-progress span{
+  background:
+    repeating-linear-gradient(90deg,rgba(253,250,241,.55) 0 7px,transparent 7px 18px),
+    linear-gradient(90deg,var(--green-deep),#d0a55f 55%,var(--cinnabar));
+  background-size:36px 100%,100% 100%;
+  animation:river-flow 1.5s linear infinite;
+  box-shadow:0 1px 7px rgba(208,165,95,.75)}
+@supports (animation-timeline:scroll()){
+  .read-progress span{animation:read-grow linear both,river-flow 1.5s linear infinite;animation-timeline:scroll(root),auto}
+}
+@keyframes river-flow{to{background-position:36px 0,0 0}}
+/* 标题入场浮起 + 稻金底线如田埂展开 */
+.title{animation:title-rise .8s var(--ease-out) both;
+  background-image:linear-gradient(90deg,#d0a55f,var(--cinnabar));background-repeat:no-repeat;
+  background-position:0 100%;background-size:0% 3px;padding-bottom:8px;
+  animation:title-rise .8s var(--ease-out) both,ridge-line 1s var(--ease-out) .35s both}
+@keyframes title-rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes ridge-line{to{background-size:38% 3px}}
+.cat-chip{box-shadow:0 8px 16px -9px rgba(166,51,31,.8),inset 0 0 0 1.5px rgba(250,246,234,.7);transition:transform .3s var(--ease-out)}
+.cat-chip:hover{transform:rotate(1.5deg) translateY(-2px) scale(1.05)}
+/* 封面装裱：绫边双框 + 四角压角，倾斜时如立轴微动 */
+.cover{transform-style:preserve-3d;padding:10px;background:
+    radial-gradient(rgba(143,106,44,.16) 1px,transparent 1.6px),
+    linear-gradient(150deg,#f1e6cb,#e7d9b8);
+  background-size:14px 14px,auto;
+  border:1px solid rgba(143,106,44,.65);border-radius:3px;
+  box-shadow:0 28px 44px -28px rgba(33,31,25,.65),inset 0 0 0 4px #faf6ea,inset 0 0 0 5px rgba(143,106,44,.5)}
+.cover::before,.cover::after{content:"";position:absolute;width:20px;height:20px;z-index:3;pointer-events:none;border:0 solid var(--cinnabar)}
+.cover::before{top:4px;left:4px;border-top-width:2.5px;border-left-width:2.5px}
+.cover::after{bottom:4px;right:4px;border-bottom-width:2.5px;border-right-width:2.5px}
+.cover-img{border:1px solid rgba(33,31,25,.35)}
+/* AI 划重点：批注签浮起 */
+.hl-card{transform-style:preserve-3d;box-shadow:0 20px 32px -24px rgba(33,31,25,.6)}
+.hl-points li::before{box-shadow:0 3px 7px -3px rgba(143,106,44,.9)}
+/* 点赞/收藏：朱砂印/稻金印，激活弹跳 + 光晕扩散 */
+.act-btn{position:relative;overflow:visible}
+.act-btn::after{content:"";position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;opacity:0;border:2px solid currentColor}
+.act-btn.like.active{animation:seal-stamp .5s var(--ease-out)}
+.act-btn.fav.active{animation:seal-stamp .5s var(--ease-out)}
+.act-btn.like.active::after{animation:seal-halo .7s var(--ease-out)}
+.act-btn.fav.active::after{animation:seal-halo .7s var(--ease-out)}
+@keyframes seal-stamp{0%{transform:scale(1)}35%{transform:scale(1.14) rotate(-1.6deg)}65%{transform:scale(.97)}100%{transform:scale(1)}}
+@keyframes seal-halo{0%{opacity:.75;transform:scale(1)}100%{opacity:0;transform:scale(1.28)}}
+.act-btn.like.active{box-shadow:0 12px 22px -12px rgba(166,51,31,.8),inset 0 0 0 1.5px rgba(250,246,234,.55)}
+.act-btn.fav.active{box-shadow:0 12px 22px -12px rgba(143,106,44,.85),inset 0 0 0 1.5px rgba(250,246,234,.55)}
+/* 相关阅读：档案小签倾斜浮起，封面绫边 */
+.r-item{transform-style:preserve-3d;overflow:visible}
+.r-cover{border-bottom:3px double rgba(143,106,44,.7)}
+.r-item:hover .r-body h4{color:var(--green-deep)}
+.comment{transition:transform .28s var(--ease-out),background .28s}
+.comment:hover{transform:translateX(5px);background:linear-gradient(90deg,rgba(208,165,95,.12),transparent 65%)}
+@media (prefers-reduced-motion:reduce){
+  .read-progress span{animation:none}
+  .title{animation:none;background-size:38% 3px}
+  .cat-chip,.comment{transition:none}
+  .cat-chip:hover,.comment:hover{transform:none}
+  .act-btn.like.active,.act-btn.fav.active,.act-btn.like.active::after,.act-btn.fav.active::after{animation:none}
+}
+
+
+/* 封面防斜切：去 3D 上下文，图片平铺满框 */
+.cover { transform: none !important; transform-style: flat !important; }
+.cover .cover-img { width: 100%; height: 300px; display: block; }
+.cover :deep(.el-image__inner) { width: 100%; height: 100%; object-fit: cover; display: block; clip-path: none !important; transform: none !important; }
+.cover .tilt-glare { display: none !important; }
+@media (max-width: 760px) { .cover .cover-img { height: 200px; } }
 </style>

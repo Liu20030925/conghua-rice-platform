@@ -33,7 +33,7 @@
             <p v-gather="{ dir: 'up', fx: 'fly', delay: 140 }">这里没有悬浮的“田园牧歌”。只有泥土、节气、经验，和一粒米从种子走到餐桌的真实路径。</p>
             <router-link class="ink-link" to="/articles" v-gather="{ dir: 'up', fx: 'fly', delay: 180 }">读从化香米的风土档案 <span aria-hidden="true">↗</span></router-link>
           </div>
-          <aside class="field-note" aria-label="今日稻事" v-gather="{ dir: 'right', fx: 'fly', delay: 120 }">
+          <aside class="field-note" aria-label="今日稻事" v-tilt="{ max: 4, lift: 6 }" v-gather="{ dir: 'right', fx: 'fly', delay: 120 }">
             <div class="field-note-head mono">
               <span>今日稻事 / DAILY NOTE</span>
               <time>{{ rice.date || '十一月 · 晚造' }}</time>
@@ -68,26 +68,26 @@
         </ul>
 
         <div class="origin-collage">
-          <figure class="origin-main shape-fan sh-tilt-a" v-gather="{ dir: 'up', fx: 'zoom' }">
+          <figure class="origin-main shape-fan sh-tilt-a" v-tilt="{ max: 5, base: -0.9 }" v-gather="{ dir: 'up', fx: 'zoom' }">
             <img src="/images/aerial-river.webp" alt="航拍视角下，流溪河蜿蜒穿过从化的田块" loading="lazy" decoding="async">
             <figcaption class="mono"><span>画 一</span> 水不是背景，是稻作的起点。<em>流溪河上游</em></figcaption>
           </figure>
-          <figure class="origin-side shape-fan sh-tilt-b" v-gather="{ dir: 'down', fx: 'flip', delay: 100 }">
+          <figure class="origin-side shape-fan sh-tilt-b" v-tilt="{ max: 6, base: 1.2 }" v-gather="{ dir: 'down', fx: 'flip', delay: 100 }">
             <img src="/images/ducks-field.webp" alt="鸭子穿行在绿色稻田间，参与稻鸭共作" loading="lazy" decoding="async">
             <figcaption class="mono"><span>画 二</span> 稻田里，还有一支“除虫鸭卫队”。</figcaption>
           </figure>
-          <figure class="origin-corner shape-stone sh-tilt-c" v-gather="{ dir: 'left', fx: 'rotate', delay: 160 }">
-            <img src="/images/rice-flower.webp" alt="正在开放的稻花近景" loading="lazy" decoding="async">
-            <figcaption class="mono"><span>画 三</span> 稻花近景 · 田野细节</figcaption>
+          <figure class="origin-corner shape-stone sh-tilt-c" v-tilt="{ max: 7, base: -1.8 }" v-gather="{ dir: 'left', fx: 'rotate', delay: 160 }">
+            <img src="/images/steam-bowl.webp" alt="电饭煲开盖后热气升腾的新米饭" loading="lazy" decoding="async">
+            <figcaption class="mono"><span>画 三</span> 饭香初起 · 田野的回响</figcaption>
           </figure>
-          <figure class="origin-slip shape-tear-h" v-gather="{ dir: 'up', fx: 'fly', delay: 220 }">
-            <img src="/images/grain-macro.webp" alt="双手捧着洁白饱满的新米" loading="lazy" decoding="async">
-            <figcaption class="mono"><span>画 四</span> 稻穗灌浆 · 田里的细节</figcaption>
+          <figure class="origin-slip shape-tear-h" v-tilt="{ max: 5, base: .6, lift: 5 }" v-gather="{ dir: 'up', fx: 'fly', delay: 220 }">
+            <img src="/images/brand-packages.webp" alt="木台上陈列的岭南稻米包装与礼盒" loading="lazy" decoding="async">
+            <figcaption class="mono"><span>画 四</span> 新米成袋 · 从田间到餐桌</figcaption>
           </figure>
           <div class="origin-stamp" aria-hidden="true">风土<br>实录<br><b>2026</b></div>
         </div>
         <p class="origin-index mono" v-gather="{ dir: 'up', fx: 'fly', delay: 260 }">
-          <span>图版顺序</span>一 · 流溪河上游　二 · 稻鸭共作　三 · 稻花近景　四 · 稻穗灌浆
+          <span>图版顺序</span>一 · 流溪河上游　二 · 稻鸭共作　三 · 饭香初起　四 · 新米成袋
           <em>四帧皆摄于从化田间</em>
         </p>
       </div>
@@ -298,8 +298,8 @@ onMounted(() => {
   font-size: 9px; letter-spacing: .08em;
 }
 .origin-corner figcaption span { color: var(--gold-soft); letter-spacing: .16em; }
-.origin-collage img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(.35) sepia(.1) saturate(.82) contrast(1.02); transition: transform 6s var(--ease-out), filter 6s; }
-.origin-collage figure:hover img { transform: scale(1.05); filter: grayscale(.18) saturate(1); }
+.origin-collage img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(.05) sepia(.04) saturate(1.04) contrast(1.01) brightness(1.01); background: linear-gradient(135deg, #efe3c2, #e2d3ac); transition: transform 6s var(--ease-out), filter .8s; }
+.origin-collage figure:hover img { transform: scale(1.05); filter: grayscale(0) saturate(1.1) brightness(1.02); }
 .origin-main figcaption, .origin-side figcaption {
   position: absolute;
   display: flex; gap: 10px; align-items: baseline;
@@ -389,5 +389,84 @@ onMounted(() => {
   .origin-main img, .origin-side img { aspect-ratio: 4 / 3; }
   .origin-corner { left: 40%; width: min(148px, 44%); bottom: -12px; }
   .origin-slip { width: min(176px, 46%); bottom: -14px; }
+}
+
+/* ===== 3D 增强：四录浮起 / 图版金泽 / 风土印呼吸 / 等高线 ===== */
+.terroir-notes li { transition: transform .45s var(--ease-out); transform-origin: left bottom; }
+.terroir-notes li:hover { transform: perspective(800px) rotateX(4deg) translateY(-6px); }
+.terroir-notes li:hover b { color: var(--gold); text-shadow: 0 8px 18px rgba(208,165,95,.4); }
+.terroir-notes b { transition: color .3s, text-shadow .3s; }
+.origin-collage figure { position: relative; }
+.origin-collage figure::after {
+  content: ""; position: absolute; top: -20%; bottom: -20%; left: -45%; width: 34%;
+  background: linear-gradient(100deg, transparent, rgba(255,236,190,.36), transparent);
+  transform: skewX(-16deg); pointer-events: none; z-index: 3;
+  transition: left 1s var(--ease-out);
+}
+.origin-collage figure:hover::after { left: 118%; }
+.origin-stamp { animation: stamp-breathe 4.6s ease-in-out infinite; }
+@keyframes stamp-breathe {
+  0%,100% { box-shadow: 0 0 0 0 rgba(166,51,31,0); }
+  50% { box-shadow: 0 12px 28px -10px rgba(166,51,31,.5); }
+}
+.manifesto h2 span {
+  background: linear-gradient(100deg, var(--gold) 20%, #f0d492 42%, var(--gold) 64%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gold-shimmer 5.5s ease-in-out infinite;
+}
+@keyframes gold-shimmer { 0%,100% { background-position: 110% 0; } 50% { background-position: -10% 0; } }
+.field-note { transform-style: preserve-3d; }
+@media (prefers-reduced-motion: reduce) {
+  .origin-stamp, .manifesto h2 span { animation: none; }
+  .origin-collage figure::after { display: none; }
+  .terroir-notes li:hover { transform: none; }
+}
+
+
+/* ===== 图组重排：四图完整网格，不再扁条裁切/卵石小图/压图小条 ===== */
+.origin-collage {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(10px, 1.1vw, 16px);
+  height: clamp(340px, 44vh, 440px);
+  margin-left: 0;
+}
+.origin-main { grid-row: 1 / span 2; height: 100%; }
+.origin-side { height: 100%; margin-top: 0; grid-column: 2 / span 2; }
+.origin-corner, .origin-slip {
+  position: relative; left: auto; bottom: auto;
+  width: auto; height: 100%;
+  border: 0;
+}
+.origin-corner img, .origin-slip img { aspect-ratio: auto; height: 100%; }
+.origin-collage figure {
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 22px 36px -24px rgba(0, 0, 0, .75);
+}
+.origin-collage .shape-stone, .origin-collage .shape-tear-h { border-radius: 4px; clip-path: none; }
+.origin-main figcaption { right: auto; top: auto; left: 14px; bottom: 12px; }
+.origin-corner figcaption, .origin-slip figcaption {
+  left: 10px; bottom: 10px;
+  font-size: 10px; padding: 5px 8px;
+  max-width: calc(100% - 20px);
+}
+.origin-stamp { top: -30px; right: -4px; }
+@media (max-width: 1100px) {
+  .origin-collage { grid-template-columns: 1.3fr 1fr 1fr; height: clamp(300px, 40vh, 380px); }
+  .origin-corner, .origin-slip { width: auto; left: auto; }
+}
+@media (max-width: 760px) {
+  .origin-collage {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 220px 150px 150px;
+    height: auto;
+  }
+  .origin-main { grid-column: 1 / span 2; grid-row: auto; }
+  .origin-side { grid-column: 1 / span 2; }
+  .origin-corner, .origin-slip { width: auto; }
 }
 </style>

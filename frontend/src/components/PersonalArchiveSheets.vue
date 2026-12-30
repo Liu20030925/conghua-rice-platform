@@ -1,6 +1,6 @@
 <template>
   <div class="personal-grid">
-    <section class="account-sheet paper-sheet corner-marks" v-gather="{ dir: 'left', fx: 'fly', delay: 80 }">
+    <section class="account-sheet paper-sheet corner-marks" v-tilt="{ max: 2.5, base: -0.5, lift: 6 }" v-gather="{ dir: 'left', fx: 'fly', delay: 80 }">
       <header class="sheet-heading">
         <div><p class="paper-kicker">ACCOUNT / 账号</p><h2>基本资料</h2></div>
         <span class="mono">PROFILE 01</span>
@@ -20,7 +20,7 @@
       <p class="account-note"><i aria-hidden="true"></i>{{ isAdmin ? '巡检数据不会写入积分与正确率统计。' : '修改密码后需要重新登录；头像支持 jpg、png、webp，大小不超过 5MB。' }}</p>
     </section>
 
-    <section class="history-sheet paper-sheet" v-gather="{ dir: 'right', fx: 'fly', delay: 140 }">
+    <section class="history-sheet paper-sheet" v-tilt="{ max: 2.5, base: 0.5, lift: 6 }" v-gather="{ dir: 'right', fx: 'fly', delay: 140 }">
       <header class="sheet-heading">
         <div><p class="paper-kicker">QUESTION LOG / 问答</p><h2>问答轨迹</h2></div>
         <span class="history-count">{{ total }} 条记录</span>
@@ -128,5 +128,40 @@ const emit = defineEmits(['edit-nickname', 'change-password', 'edit-profile', 'u
 .history-item time{color:var(--ink-3);font-size:11px}
 .pager :deep(.btn-prev),.pager :deep(.btn-next),.pager :deep(.el-pager li){min-width:44px;min-height:44px;color:var(--ink)}
 @media (max-width:680px){.account-details{grid-template-columns:1fr}.paper-sheet::after{display:none}}
+
+
+/* ===== 归仓 3D：两张档案纸如仓中叠放的粮票账页，错落堆叠、悬停展开 ===== */
+.personal-grid{perspective:1400px}
+.paper-sheet{
+  transform:rotate(-.5deg);
+  background-image:linear-gradient(rgba(52,71,79,.05) 1px,transparent 1px);
+  background-size:100% 30px;
+  box-shadow:
+    3px 4px 0 -1px #f3ecd9, 3px 4px 0 0 rgba(143,106,44,.35),
+    7px 9px 0 -2px #ece1c8, 7px 9px 0 -1px rgba(143,106,44,.25),
+    0 26px 40px -28px rgba(33,31,25,.6);
+  transition:box-shadow .35s var(--ease-out);
+}
+.history-sheet{transform:rotate(.5deg)}
+.paper-sheet:hover{
+  box-shadow:
+    5px 7px 0 -1px #f3ecd9, 5px 7px 0 0 rgba(143,106,44,.4),
+    11px 15px 0 -2px #ece1c8, 11px 15px 0 -1px rgba(143,106,44,.3),
+    0 40px 56px -30px rgba(33,31,25,.65);
+}
+.sheet-heading h2{text-shadow:0 1px 0 rgba(208,165,95,.4)}
+.account-details>div{transition:background .25s,padding-left .25s var(--ease-out)}
+.account-details>div:hover{background:linear-gradient(90deg,rgba(208,165,95,.16),transparent 75%);padding-left:6px}
+.history-item{position:relative;transition:transform .28s var(--ease-out),background .28s}
+.history-item::before{content:"";position:absolute;left:-8px;top:14px;bottom:14px;width:3px;background:linear-gradient(180deg,#d0a55f,var(--cinnabar));opacity:0;transform:scaleY(.4);transition:opacity .28s,transform .28s var(--ease-out)}
+.history-item:hover{transform:translateX(6px);background:linear-gradient(90deg,rgba(208,165,95,.13),transparent 70%)}
+.history-item:hover::before{opacity:1;transform:scaleY(1)}
+.history-no{display:inline-grid;place-items:center;width:26px;height:26px;border:1px solid rgba(166,51,31,.45);border-radius:50%;background:rgba(253,250,241,.85)}
+@media (prefers-reduced-motion:reduce){
+  .paper-sheet,.history-sheet{transform:none;transition:none}
+  .account-details>div,.history-item,.history-item::before{transition:none}
+  .history-item:hover{transform:none}
+  .account-details>div:hover{padding-left:0}
+}
 
 </style>

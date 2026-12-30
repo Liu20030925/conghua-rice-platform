@@ -59,7 +59,7 @@ const trace = (ctx, rings) => {
   }
 }
 
-/* 球面贴图：冷青的陆地、暗海、经纬网 */
+/* 球面贴图：深蓝海、青色陆地、青色经纬网 */
 const buildTexture = (world, china, gd, conghua) => {
   const cv = document.createElement('canvas')
   cv.width = TEX_W
@@ -67,14 +67,14 @@ const buildTexture = (world, china, gd, conghua) => {
   const ctx = cv.getContext('2d')
 
   const bg = ctx.createRadialGradient(TEX_W * 0.58, TEX_H * 0.32, 20, TEX_W * 0.5, TEX_H * 0.5, TEX_W * 0.72)
-  bg.addColorStop(0, '#0a2b3a')
-  bg.addColorStop(0.45, '#061a26')
-  bg.addColorStop(1, '#020a11')
+  bg.addColorStop(0, '#0a2436')
+  bg.addColorStop(0.45, '#071826')
+  bg.addColorStop(1, '#040b12')
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, TEX_W, TEX_H)
 
   for (let lon = -180; lon <= 180; lon += 15) {
-    ctx.strokeStyle = lon === 0 ? 'rgba(120, 235, 252, .2)' : 'rgba(90, 190, 215, .075)'
+    ctx.strokeStyle = lon === 0 ? 'rgba(110,220,245, .2)' : 'rgba(58,182,206, .07)'
     ctx.lineWidth = 1.4
     ctx.beginPath()
     ctx.moveTo(projX(lon), 0)
@@ -83,7 +83,7 @@ const buildTexture = (world, china, gd, conghua) => {
   }
   for (let lat = -75; lat <= 75; lat += 15) {
     const strong = lat === 0 || lat === 23.5
-    ctx.strokeStyle = strong ? 'rgba(120, 235, 252, .2)' : 'rgba(90, 190, 215, .075)'
+    ctx.strokeStyle = strong ? 'rgba(110,220,245, .2)' : 'rgba(58,182,206, .07)'
     ctx.lineWidth = 1.4
     ctx.beginPath()
     ctx.moveTo(0, projY(lat))
@@ -93,31 +93,31 @@ const buildTexture = (world, china, gd, conghua) => {
 
   /* 世界陆地：只留极淡的一层 */
   trace(ctx, ringsOf(world))
-  ctx.fillStyle = 'rgba(40, 128, 156, .26)'
+  ctx.fillStyle = 'rgba(70,160,200, .24)'
   ctx.fill()
-  ctx.strokeStyle = 'rgba(104, 214, 238, .34)'
+  ctx.strokeStyle = 'rgba(140,220,240, .32)'
   ctx.lineWidth = 1.6
   ctx.stroke()
 
   /* 中国：亮一级 */
   trace(ctx, ringsOf(china))
-  ctx.fillStyle = 'rgba(74, 202, 230, .44)'
+  ctx.fillStyle = 'rgba(58,182,206, .36)'
   ctx.fill()
-  ctx.strokeStyle = 'rgba(198, 252, 255, .95)'
+  ctx.strokeStyle = 'rgba(158,248,255, .92)'
   ctx.lineWidth = 3.4
   ctx.stroke()
 
   /* 广东 */
   trace(ctx, ringsOf(gd))
-  ctx.fillStyle = 'rgba(112, 238, 244, .6)'
+  ctx.fillStyle = 'rgba(110,220,245, .52)'
   ctx.fill()
-  ctx.strokeStyle = 'rgba(214, 255, 255, .95)'
+  ctx.strokeStyle = 'rgba(223,246,255, .95)'
   ctx.lineWidth = 3.8
   ctx.stroke()
 
-  /* 从化：一点暖金 */
+  /* 从化：一点朱砂，在金色版图上跳出来 */
   trace(ctx, ringsOf(conghua))
-  ctx.fillStyle = 'rgba(255, 202, 112, .9)'
+  ctx.fillStyle = 'rgba(224, 112, 79, .95)'
   ctx.fill()
 
   return cv
@@ -139,9 +139,9 @@ const buildClouds = () => {
     const r = (12 + Math.random() * 46) * (0.5 + belt * 0.8)
     const g = ctx.createRadialGradient(x, y, 0, x, y, r)
     const a = 0.06 + Math.random() * 0.14
-    g.addColorStop(0, `rgba(226, 248, 255, ${a})`)
-    g.addColorStop(0.6, `rgba(200, 236, 250, ${a * 0.5})`)
-    g.addColorStop(1, 'rgba(180, 226, 245, 0)')
+    g.addColorStop(0, `rgba(210,245,255, ${a})`)
+    g.addColorStop(0.6, `rgba(180,235,250, ${a * 0.5})`)
+    g.addColorStop(1, 'rgba(170,230,248, 0)')
     ctx.fillStyle = g
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
@@ -197,7 +197,7 @@ onMounted(async () => {
       uniforms: {
         map: { value: texRef },
         lightDir: { value: new THREE.Vector3(-0.42, 0.5, 0.76).normalize() },
-        rimColor: { value: new THREE.Color(0x62d8f2) },
+        rimColor: { value: new THREE.Color(0x3ab6ce) },
         uTime: { value: 0 },
         uMotion: { value: 1 }
       },
@@ -233,7 +233,7 @@ onMounted(async () => {
           vec3 H = normalize(lightDir + V);
           float spec = pow(clamp(dot(N, H), 0.0, 1.0), 52.0) * 0.12;
 
-          /* 越靠轮廓越暗 + 一圈冷色边光，球的体积感靠这两项 */
+          /* 越靠轮廓越暗 + 一圈暖金边光，球的体积感靠这两项 */
           float ndv = clamp(dot(N, V), 0.0, 1.0);
           float limb = pow(1.0 - ndv, 2.1);
 
@@ -247,7 +247,7 @@ onMounted(async () => {
           float d = abs(vUv.x - band);
           d = min(d, 1.0 - d);
           float sweep = smoothstep(0.10, 0.0, d) * 0.16 * uMotion;
-          col += vec3(0.42, 0.86, 1.0) * sweep * ndv;
+          col += vec3(1.0, 0.82, 0.5) * sweep * ndv;
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -278,7 +278,7 @@ onMounted(async () => {
     const wire = new THREE.Mesh(
       new THREE.SphereGeometry(R * 1.003, 48, 32),
       new THREE.MeshBasicMaterial({
-        color: 0x8ceaff,
+        color: 0x9fd8ea,
         wireframe: true,
         transparent: true,
         opacity: 0.035,
@@ -288,12 +288,12 @@ onMounted(async () => {
     )
     scene.add(wire)
 
-    /* 大气：外缘一圈冷光 */
+    /* 大气：外缘一圈暖金光晕 */
     const atmo = new THREE.Mesh(
       new THREE.SphereGeometry(R * 1.11, 72, 54),
       new THREE.ShaderMaterial({
         uniforms: {
-          glowColor: { value: new THREE.Color(0x46c8ea) },
+          glowColor: { value: new THREE.Color(0x2f9db8) },
           uTime: { value: 0 },
           uMotion: { value: 1 }
         },
@@ -312,7 +312,7 @@ onMounted(async () => {
           void main() {
             float i = pow(0.5 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 3.0);
             float breathe = mix(1.0, 0.82 + 0.18 * sin(uTime * 0.55), uMotion);
-            gl_FragColor = vec4(glowColor, 1.0) * max(i, 0.0) * 0.85 * breathe;
+            gl_FragColor = vec4(glowColor, 1.0) * max(i, 0.0) * 0.7 * breathe;
           }
         `,
         side: THREE.BackSide,

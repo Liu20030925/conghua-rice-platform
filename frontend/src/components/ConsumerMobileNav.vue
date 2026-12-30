@@ -2,11 +2,21 @@
     <transition name="mobile-menu">
       <div v-if="open" id="mobile-navigation" class="mobile-panel">
         <span class="mobile-seal font-callig" aria-hidden="true">米</span>
-        <form class="mobile-search" role="search" @submit.prevent="emit('search')">
+        <form class="mobile-search" role="search" @submit.prevent="submitMobile">
           <label class="sr-only" for="mobile-search">全站搜索</label>
           <input id="mobile-search" :value="searchKw" @input="emit('update:searchKw', $event.target.value)" type="search" placeholder="检索稻田…" maxlength="60">
           <button type="submit" aria-label="提交搜索">⌕</button>
         </form>
+        <div class="mobile-reco">
+          <p v-if="history.length" class="mr-head">历史搜索</p>
+          <div v-if="history.length" class="mr-tags">
+            <button v-for="h in history" :key="h" type="button" @click="pick(h)">{{ h }}</button>
+          </div>
+          <p class="mr-head">猜你想搜</p>
+          <div class="mr-tags">
+            <button v-for="q in guesses" :key="q" type="button" class="guess" @click="pick(q)">{{ q }}</button>
+          </div>
+        </div>
         <nav aria-label="移动端主导航">
           <router-link v-for="(item, index) in menus" :key="item.path" :to="item.path"
             :class="{ active: isActive(item.path) }">
@@ -34,6 +44,7 @@
 </template>
 
 <script setup>
+import { ref, watch } from 'vue'
 const props = defineProps({
   open: { type: Boolean, default: false },
   menus: { type: Array, default: () => [] },
@@ -46,6 +57,19 @@ const props = defineProps({
 const emit = defineEmits(['update:searchKw', 'search', 'logout', 'close'])
 
 const isActive = (path) => props.currentPath.startsWith(path)
+
+/* 搜索推荐：与桌面导航共用历史记录 */
+const guesses = ['香米怎么煮更好吃', '丝苗米为什么叫丝苗', '新米怎么存放', '垩白是什么']
+const history = ref([])
+const loadHistory = () => {
+  try { history.value = JSON.parse(localStorage.getItem('rice-search-history') || '[]') } catch { history.value = [] }
+}
+watch(() => props.open, (v) => { if (v) loadHistory() })
+const pick = (kw) => {
+  emit('update:searchKw', kw)
+  emit('search')
+}
+const submitMobile = () => emit('search')
 </script>
 
 <style scoped>
@@ -109,4 +133,19 @@ const isActive = (path) => props.currentPath.startsWith(path)
   .mobile-panel { top: 66px; width: 100%; border-left: 0; }
   .menu-backdrop { top: 66px; }
 }
+
+.mobile-reco { margin-top: 14px; }
+.mr-head {
+  margin: 10px 0 8px;
+  color: var(--gold-ink);
+  font-family: var(--mono); font-size: 10px; letter-spacing: .22em;
+}
+.mr-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.mr-tags button {
+  min-height: 36px; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: 999px;
+  background: rgba(255, 253, 246, .75); cursor: pointer;
+  color: var(--ink-2); font-family: var(--sans); font-size: 12px;
+}
+.mr-tags button.guess { border-style: dashed; }
 </style>

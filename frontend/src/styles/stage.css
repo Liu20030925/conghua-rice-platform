@@ -102,7 +102,33 @@
 /* ---------- 2. 各页主题：只换变量，其余全部复用 ---------- */
 .st-archive    { --st-bg: #0b0906; --st-a: #f1d7a8; --st-b: #e8a75a; --st-line: rgba(241, 215, 168, .16); --st-line-2: rgba(241, 215, 168, .36); --st-card: rgba(20, 16, 10, .74); --st-card-2: rgba(28, 22, 14, .84); }
 .st-search     { --st-bg: #050b15; --st-a: #8fd6ff; --st-b: #7ff0d0; --st-line: rgba(143, 214, 255, .17); --st-line-2: rgba(143, 214, 255, .38); }
-.st-graph      { --st-bg: #03070d; --st-a: #9fc8ff; --st-b: #ffd38a; --st-line: rgba(159, 200, 255, .16); --st-line-2: rgba(159, 200, 255, .36); }
+/* 知识星图：暖墨夜空（与墨田长卷同源，不用冷蓝黑） */
+.st-graph      { --st-bg: #14110c; --st-a: #d0a55f; --st-b: #e8c476; --st-line: rgba(208, 165, 95, .18); --st-line-2: rgba(208, 165, 95, .4); --st-card: rgba(28, 23, 16, .82); --st-card-2: rgba(34, 28, 19, .94); }
+/* 产地地图：冷青全息（原色，只覆盖 st-map，不动 st-graph / st-screen） */
+.stage.st-map, .sd.st-map {
+  --st-bg: #050d14; --st-a: #6edcf5; --st-b: #9ef8ff;
+  --st-ink: #dff6ff; --st-ink-2: rgba(223, 246, 255, .88); --st-ink-3: rgba(223, 246, 255, .74); --st-mut: rgba(190, 225, 240, .68);
+  --st-line: rgba(110, 220, 245, .18); --st-line-2: rgba(110, 220, 245, .38);
+  --st-card: rgba(5, 17, 25, .88); --st-card-2: rgba(7, 24, 36, .96);
+  --paper: #07131d; --paper-warm: #0a1c2a; --paper-deep: #0e283c;
+  --ink: var(--st-ink); --ink-2: var(--st-ink-2); --ink-3: var(--st-ink-3); --muted: var(--st-mut);
+  --line: var(--st-line); --line-strong: var(--st-line-2);
+  --gold: #6edcf5; --gold-ink: #9ef8ff; --gold-soft: rgba(110, 220, 245, .12);
+  --green-soft: rgba(111, 227, 176, .12); --green-deep: #9fe8d8;
+  --qing-deep: #9ef8ff; --qing-soft: rgba(110, 220, 245, .14);
+  --cinnabar-soft: #f0a58c;
+}
+.stage.st-map::before {
+  background:
+    radial-gradient(ellipse 90% 55% at 50% -8%, rgba(58, 182, 206, .14), transparent 60%),
+    radial-gradient(ellipse 110% 75% at 50% 112%, rgba(30, 90, 120, .16), transparent 56%),
+    var(--st-bg);
+}
+.stage.st-map::after {
+  background-image:
+    linear-gradient(rgba(110, 220, 245, .04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(110, 220, 245, .04) 1px, transparent 1px);
+}
 .st-quiz       { --st-bg: #0e1c14; --st-a: #9be8b4; --st-b: #ffd27a; --st-line: rgba(155, 232, 180, .16); --st-line-2: rgba(155, 232, 180, .36); --st-card: rgba(14, 30, 22, .78); --st-card-2: rgba(16, 34, 25, .94); }
 .st-mistakes   { --st-bg: #130807; --st-a: #ff9f8a; --st-b: #ffd0a0; --st-line: rgba(255, 159, 138, .17); --st-line-2: rgba(255, 159, 138, .38); --st-card: rgba(30, 14, 12, .74); --st-card-2: rgba(38, 18, 15, .93); }
 .st-adaptive   { --st-bg: #0a0715; --st-a: #c7a8ff; --st-b: #ffd9a0; --st-line: rgba(199, 168, 255, .17); --st-line-2: rgba(199, 168, 255, .38); --st-card: rgba(20, 14, 36, .74); --st-card-2: rgba(26, 18, 50, .93); }

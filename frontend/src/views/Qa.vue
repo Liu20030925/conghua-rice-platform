@@ -1,131 +1,142 @@
 <template>
-  <div class="page-container qa-page paper-page" v-fit>
-    <ChapterRail no="04" title="问田" />
-    <SceneBackdrop variant="station" />
-
-    <PageBar kicker="AI ASSISTANT · 智能问答" title="稻香 AI 问答" mark="问"
-      note="每条回答都附知识库来源 · 点「来源」可展开命中的原文片段"
-      v-gather="{ dir: 'left', fx: 'fly' }">
-      <template #desc>基于知识库回答，附溯源来源——知其然，更知其所以然</template>
-      <template #tools>
-        <button type="button" class="paper-tool" @click="moreOpen = true">知识延伸 <span aria-hidden="true">↗</span></button>
-      </template>
-    </PageBar>
-
-    <el-card class="qa-card fx-card" v-gather="{ dir: 'up', fx: 'zoom', delay: 160 }" :body-style="{ padding: '0' }">
-      <!-- 主题元素：挂在卷首两角的干稻穗，纸面下隐现谷粒水印 -->
-      <svg class="qa-ear left" viewBox="0 0 60 150" aria-hidden="true">
-        <path d="M30 0v34" class="string" />
-        <path d="M30 34C28 70 26 104 22 140" class="stem" />
-        <g class="grains">
-          <ellipse cx="20" cy="52" rx="5" ry="11" transform="rotate(-22 20 52)" />
-          <ellipse cx="34" cy="44" rx="5" ry="11" transform="rotate(14 34 44)" />
-          <ellipse cx="18" cy="76" rx="5" ry="11" transform="rotate(-26 18 76)" />
-          <ellipse cx="32" cy="68" rx="5" ry="11" transform="rotate(12 32 68)" />
-          <ellipse cx="17" cy="100" rx="5" ry="11" transform="rotate(-24 17 100)" />
-          <ellipse cx="30" cy="92" rx="5" ry="11" transform="rotate(10 30 92)" />
-        </g>
-      </svg>
-      <svg class="qa-ear right" viewBox="0 0 60 150" aria-hidden="true">
-        <path d="M30 0v30" class="string" />
-        <path d="M30 30C32 66 34 100 38 136" class="stem" />
-        <g class="grains">
-          <ellipse cx="40" cy="48" rx="5" ry="11" transform="rotate(22 40 48)" />
-          <ellipse cx="26" cy="40" rx="5" ry="11" transform="rotate(-14 26 40)" />
-          <ellipse cx="42" cy="72" rx="5" ry="11" transform="rotate(26 42 72)" />
-          <ellipse cx="28" cy="64" rx="5" ry="11" transform="rotate(-12 28 64)" />
-          <ellipse cx="43" cy="96" rx="5" ry="11" transform="rotate(24 43 96)" />
-        </g>
-      </svg>
-
-      <!-- 常问入口：插在田里的木牌，点一下「拔起」直接问 -->
-      <div class="quick-row">
-        <span class="qr-label mono">常问</span>
-        <button v-for="(q, i) in quicks" :key="q" class="q-chip wood-tag" :class="{ pulled: pulledTag === q }"
-          @click="quickAsk(q)"><i class="wt-nail" aria-hidden="true"></i>{{ q }}</button>
-      </div>
-      <div class="chat" ref="chatRef">
-        <transition-group name="msg-pop">
-          <div v-for="(m, i) in messages" :key="m.key ?? i" class="msg" :class="m.role">
-            <div class="avatar-col" aria-hidden="true">
-              <el-avatar v-if="m.role === 'assistant'" :size="40" :src="farmerImg" class="ai-avatar farmer" />
-            </div>
-            <div class="bubble" :class="{ 'cancelled-bubble': m.cancelled }">
-              <div v-if="m.role === 'assistant'" style="white-space: pre-wrap">{{ m.content }}</div>
-              <div v-else>{{ m.content }}</div>
-              <div v-if="m.role === 'assistant' && m.citations?.length" class="citations">
-                <span class="cite-label">来源 · 点开看依据</span>
-                <button v-for="c in m.citations" :key="c.index" type="button" class="cite-chip"
-                  :title="`查看《${c.title}》的命中片段`" @click="openCitation(c)">
-                  <span class="cite-no">{{ c.index }}</span>《{{ c.title }}》
-                </button>
-              </div>
-              <div v-if="m.role === 'assistant' && !m.cancelled" class="qa-footer">
-                <el-tag size="small" type="warning">AI 生成</el-tag>
-                <span class="disclaimer">内容由 AI 依据知识库生成，仅供科普参考，请以官方公开资料为准</span>
-                <div class="feedback" v-if="m.qaId">
-                  <el-button size="small" text @click="feedback(m.qaId, 1)">回答正确</el-button>
-                  <el-button size="small" text @click="feedback(m.qaId, 2)">回答错误</el-button>
-                  <el-button size="small" text @click="feedback(m.qaId, 3)">信息不全</el-button>
-                </div>
-              </div>
-              <div v-if="m.role === 'assistant' && m.followups?.length" class="followup-row">
-                <span class="fu-label">你可能还想问：</span>
-                <button v-for="f in m.followups" :key="f" class="fu-chip" @click="quickAsk(f)">{{ f }}</button>
-              </div>
-            </div>
-          </div>
-        </transition-group>
-
-        <!-- AI 思考中：农技员点头，头顶农具轮换，像在回想经验 -->
-        <div v-if="loading" class="msg assistant typing-row">
-          <div class="avatar-col" aria-hidden="true">
-            <span class="tool-ring">
-              <svg v-for="(t, ti) in tools" :key="t" class="tool-icon" :style="{ animationDelay: (ti * 0.9) + 's' }"
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <path v-if="ti === 0" d="M5 19 15 9M13 4l7 7-3 3-7-7z" />
-                <path v-else-if="ti === 1" d="M6 20 14 12M14 12c4-1 6-4 6-8-4 0-7 2-8 6" />
-                <path v-else d="M7 9h10l-1.5 10h-7zM9 9V6a3 3 0 0 1 6 0v3" />
-              </svg>
-            </span>
-            <el-avatar :size="40" :src="farmerImg" class="ai-avatar farmer nodding" />
-          </div>
-          <div class="bubble typing-bubble">
-            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            <span class="typing-text">稻香小助手正在翻经验、查知识库…</span>
-          </div>
+  <div class="qa-page" :class="{ empty: isEmpty }">
+    <!-- 主流 AI 顶栏：产品名 + 工具入口，一条窄带 -->
+    <header class="qa-top">
+      <div class="qa-brand">
+        <span class="rice-orb sm" aria-hidden="true">
+          <svg viewBox="0 0 48 48"><path class="orb-stem" d="M24 44C23 32 23 20 24 8"/><g class="orb-grains">
+            <ellipse cx="17" cy="14" rx="3.4" ry="6.4" transform="rotate(-26 17 14)"/><ellipse cx="31" cy="12" rx="3.4" ry="6.4" transform="rotate(24 31 12)"/>
+            <ellipse cx="16" cy="24" rx="3.4" ry="6.4" transform="rotate(-28 16 24)"/><ellipse cx="32" cy="22" rx="3.4" ry="6.4" transform="rotate(26 32 22)"/>
+            <ellipse cx="17" cy="34" rx="3.4" ry="6.4" transform="rotate(-24 17 34)"/><ellipse cx="31" cy="32" rx="3.4" ry="6.4" transform="rotate(22 31 32)"/>
+          </g></svg>
+        </span>
+        <div class="qa-brand-text">
+          <strong>稻香 AI 问答</strong>
+          <span>基于知识库回答 · 附溯源来源</span>
         </div>
       </div>
+      <button type="button" class="top-tool" @click="moreOpen = true">知识延伸 <span aria-hidden="true">↗</span></button>
+    </header>
 
-      <div class="input-row ink-panel">
-        <el-input v-model="question" placeholder="请输入关于从化香米的问题，如：香米为什么香？" size="large" clearable
-          @keyup.enter="ask">
-          <template #prefix>
-            <span class="s-icon">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round">
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-3.5-3.5" />
-              </svg>
+    <!-- 对话区：独立滚动 -->
+    <div class="chat">
+      <div class="chat-col" ref="chatRef">
+        <!-- 空状态：居中问候 + 建议卡 -->
+        <div v-if="isEmpty" class="qa-hero">
+          <span class="rice-orb lg" aria-hidden="true">
+            <svg viewBox="0 0 48 48"><path class="orb-stem" d="M24 44C23 32 23 20 24 8"/><g class="orb-grains">
+              <ellipse cx="17" cy="14" rx="3.4" ry="6.4" transform="rotate(-26 17 14)"/><ellipse cx="31" cy="12" rx="3.4" ry="6.4" transform="rotate(24 31 12)"/>
+              <ellipse cx="16" cy="24" rx="3.4" ry="6.4" transform="rotate(-28 16 24)"/><ellipse cx="32" cy="22" rx="3.4" ry="6.4" transform="rotate(26 32 22)"/>
+              <ellipse cx="17" cy="34" rx="3.4" ry="6.4" transform="rotate(-24 17 34)"/><ellipse cx="31" cy="32" rx="3.4" ry="6.4" transform="rotate(22 31 32)"/>
+            </g></svg>
+          </span>
+          <h1>你好，我是稻香 AI</h1>
+          <p>问我关于从化香米的品种、产地、种植、储存与烹饪，每条回答都附知识库出处。</p>
+          <div class="suggest-grid">
+            <button v-for="(q, i) in quicks" :key="q" type="button" class="suggest-card" @click="quickAsk(q)">
+              <span class="sc-badge" aria-hidden="true">{{ ['香', '煮', '存', '季'][i] }}</span>
+              <span class="sc-text">{{ q }}</span>
+              <span class="sc-arrow" aria-hidden="true">↗</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 对话态 -->
+        <template v-else>
+          <div v-for="(m, i) in visibleMessages" :key="m.key ?? i" class="msg" :class="m.role">
+            <template v-if="m.role === 'user'">
+              <div class="user-bubble">{{ m.content }}</div>
+            </template>
+            <template v-else>
+              <span class="rice-orb" aria-hidden="true">
+                <svg viewBox="0 0 48 48"><path class="orb-stem" d="M24 44C23 32 23 20 24 8"/><g class="orb-grains">
+                  <ellipse cx="17" cy="14" rx="3.4" ry="6.4" transform="rotate(-26 17 14)"/><ellipse cx="31" cy="12" rx="3.4" ry="6.4" transform="rotate(24 31 12)"/>
+                  <ellipse cx="16" cy="24" rx="3.4" ry="6.4" transform="rotate(-28 16 24)"/><ellipse cx="32" cy="22" rx="3.4" ry="6.4" transform="rotate(26 32 22)"/>
+                  <ellipse cx="17" cy="34" rx="3.4" ry="6.4" transform="rotate(-24 17 34)"/><ellipse cx="31" cy="32" rx="3.4" ry="6.4" transform="rotate(22 31 32)"/>
+                </g></svg>
+              </span>
+              <div class="ai-body">
+                <div class="ai-name">稻香 AI <span class="ai-tag">AI 生成</span></div>
+                <div class="ai-text md" :class="{ 'cancelled-text': m.cancelled }" v-html="renderMd(m.content)"></div>
+
+                <div v-if="m.citations?.length" class="citations">
+                  <span class="cite-label">来源</span>
+                  <button v-for="c in m.citations" :key="c.index" type="button" class="cite-chip"
+                    :title="`查看《${c.title}》的命中片段`" @click="openCitation(c)">
+                    <span class="cite-no">{{ c.index }}</span>{{ c.title }}
+                  </button>
+                </div>
+
+                <div v-if="!m.cancelled" class="msg-actions">
+                  <button type="button" class="act-btn" @click="copyAnswer(m.content)" title="复制回答" aria-label="复制回答">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+                    复制
+                  </button>
+                  <template v-if="m.qaId">
+                    <button type="button" class="act-btn" @click="feedback(m.qaId, 1)">回答正确</button>
+                    <button type="button" class="act-btn" @click="feedback(m.qaId, 2)">回答错误</button>
+                    <button type="button" class="act-btn" @click="feedback(m.qaId, 3)">信息不全</button>
+                  </template>
+                </div>
+
+                <div v-if="m.followups?.length" class="followup-row">
+                  <button v-for="f in m.followups" :key="f" type="button" class="fu-chip" @click="quickAsk(f)">{{ f }}</button>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <!-- 思考中 -->
+          <div v-if="loading" class="msg assistant typing-row">
+            <span class="rice-orb thinking" aria-hidden="true">
+              <svg viewBox="0 0 48 48"><path class="orb-stem" d="M24 44C23 32 23 20 24 8"/><g class="orb-grains">
+                <ellipse cx="17" cy="14" rx="3.4" ry="6.4" transform="rotate(-26 17 14)"/><ellipse cx="31" cy="12" rx="3.4" ry="6.4" transform="rotate(24 31 12)"/>
+                <ellipse cx="16" cy="24" rx="3.4" ry="6.4" transform="rotate(-28 16 24)"/><ellipse cx="32" cy="22" rx="3.4" ry="6.4" transform="rotate(26 32 22)"/>
+                <ellipse cx="17" cy="34" rx="3.4" ry="6.4" transform="rotate(-24 17 34)"/><ellipse cx="31" cy="32" rx="3.4" ry="6.4" transform="rotate(22 31 32)"/>
+              </g></svg>
             </span>
-          </template>
-        </el-input>
-        <button type="button" class="mic-btn" :class="{ on: listening }" :title="listening ? '停止录音' : '语音提问'"
-          @click="toggleMic" aria-label="语音提问">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="9" y="2" width="6" height="12" rx="3" />
-            <path d="M5 10a7 7 0 0 0 14 0" />
-            <path d="M12 19v3" />
-          </svg>
-          <span v-if="listening" class="mic-wave" aria-hidden="true"><i></i><i></i><i></i></span>
-        </button>
-        <el-button v-if="!loading" size="large" round class="ask-btn btn-ink" @click="ask">提 问</el-button>
-        <el-button v-else size="large" round class="stop-btn" @click="stopAsk">
-          <span class="stop-icon" aria-hidden="true"></span>停 止
-        </el-button>
+            <div class="ai-body">
+              <div class="ai-name">稻香 AI</div>
+              <div class="typing-line">
+                <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>正在翻阅档案…{{ waitSec > 2 ? ` 已等待 ${waitSec} 秒，深度检索约需 20 秒` : '' }}</span>
+              </div>
+            </div>
+          </div>
+        </template>
       </div>
-    </el-card>
+    </div>
+
+    <!-- 输入区：固定对话列底部 -->
+    <div class="composer-wrap">
+      <div class="composer" :class="{ listening }">
+        <el-input v-model="question" type="textarea" :autosize="{ minRows: 1, maxRows: 6 }" resize="none"
+          placeholder="问问从化香米，如：香米为什么香？" class="composer-input"
+          @keydown="onComposerKeydown" />
+        <div class="composer-bar">
+          <div class="composer-tools">
+            <button type="button" class="tool-btn mic-btn" :class="{ on: listening }" :title="listening ? '停止录音' : '语音提问'"
+              @click="toggleMic" aria-label="语音提问">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="2" width="6" height="12" rx="3" />
+                <path d="M5 10a7 7 0 0 0 14 0" />
+                <path d="M12 19v3" />
+              </svg>
+              <span v-if="listening" class="mic-wave" aria-hidden="true"><i></i><i></i><i></i></span>
+            </button>
+            <span v-if="listening" class="listening-tip">正在聆听…</span>
+          </div>
+          <button v-if="!loading" type="button" class="send-btn" :disabled="!question.trim()" @click="ask" aria-label="发送" title="发送">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+          </button>
+          <button v-else type="button" class="send-btn stop" @click="stopAsk" aria-label="停止回答" title="停止回答">
+            <span class="stop-icon" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+      <p class="composer-note">内容由 AI 依据知识库生成，仅供科普参考，请以官方公开资料为准 · Enter 发送，Shift + Enter 换行</p>
+    </div>
 
     <!-- 覆盖式侧栏：知识延伸入口 + 问答说明 -->
     <StageDrawer v-model="moreOpen" title="知识延伸" kicker="READ MORE · 延伸" theme="paper-drawer" handle="知识延伸">
@@ -171,34 +182,54 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus/es/components/message/index'
 import { qaAsk, qaFeedback, qaFollowups } from '../api'
-import ChapterRail from '../components/ChapterRail.vue'
-import PageBar from '../components/PageBar.vue'
-import SceneBackdrop from '../components/SceneBackdrop.vue'
 import StageDrawer from '../components/StageDrawer.vue'
-import farmerImg from '../assets/farmer.webp'
 
 const moreOpen = ref(false)
-
-/* 田埂上的农技员：思考时头顶轮换的三件农具（锄 / 镰 / 桶） */
-const tools = ['hoe', 'sickle', 'bucket']
-/* 快捷木牌「拔起」动效：点击后短暂抬起再落下 */
-const pulledTag = ref('')
 
 const route = useRoute()
 
 const messages = ref([])
 const question = ref('')
 const loading = ref(false)
+const waitSec = ref(0)
+let waitTimer = null
 const chatRef = ref(null)
 const abortCtrl = ref(null)
 let msgKey = 0
 /* 打字机流式输出：回答逐字打出，长文约 2s 内落定 */
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 let typeTimers = []
+
+/* 轻量 Markdown 渲染：先转义再处理加粗/标题/列表/段落，防 XSS */
+const renderMd = (text) => {
+  if (!text) return ''
+  const esc = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const inline = (t) => t
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+  const lines = esc.split(/\n/)
+  let html = '', inUl = false, inOl = false
+  const closeLists = () => { if (inUl) { html += '</ul>'; inUl = false } if (inOl) { html += '</ol>'; inOl = false } }
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (!line) { closeLists(); continue }
+    const h = line.match(/^(#{1,4})\s+(.*)$/)
+    const ul = line.match(/^[-*•]\s+(.*)$/)
+    const ol = line.match(/^\d+[.、)]\s+(.*)$/)
+    if (h) { closeLists(); html += `<h${Math.min(h[1].length + 2, 6)}>${inline(h[2])}</h${Math.min(h[1].length + 2, 6)}>` }
+    else if (ul) { if (!inUl) { closeLists(); html += '<ul>'; inUl = true } html += `<li>${inline(ul[1])}</li>` }
+    else if (ol) { if (!inOl) { closeLists(); html += '<ol>'; inOl = true } html += `<li>${inline(ol[1])}</li>` }
+    else { closeLists(); html += `<p>${inline(line)}</p>` }
+  }
+  closeLists()
+  return html
+}
+
 const typeOut = (msg, text) => {
   if (reduced || !text) { msg.content = text || ''; scrollBottom(); return }
   msg.content = ''
@@ -224,10 +255,30 @@ const typeOut = (msg, text) => {
 /* 快捷提问：点一下直接问 */
 const quicks = ['从化香米为什么香？', '香米怎么煮更好吃？', '香米如何储存不变质？', '早造稻和晚造稻有什么区别？']
 const quickAsk = (q) => {
-  pulledTag.value = q
-  setTimeout(() => { if (pulledTag.value === q) pulledTag.value = '' }, 180)
   question.value = q
   ask()
+}
+
+/* 主流 AI 布局：首条是挂载时写入的问候语，空状态用居中问候替代、不进对话流 */
+const isEmpty = computed(() => messages.value.length <= 1 && !loading.value)
+const visibleMessages = computed(() => messages.value.slice(1))
+
+/* 输入框：Enter 发送，Shift+Enter 换行（中文输入法组字中不触发） */
+const onComposerKeydown = (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault()
+    ask()
+  }
+}
+
+/* 复制回答 */
+const copyAnswer = async (text) => {
+  try {
+    await navigator.clipboard.writeText(text || '')
+    ElMessage.success('已复制')
+  } catch {
+    ElMessage.warning('复制失败，请手动选择文本')
+  }
 }
 
 /* 知识延伸（静态推荐，链到百科列表） */
@@ -256,6 +307,9 @@ const ask = async () => {
   messages.value.push({ key: ++msgKey, role: 'user', content: q })
   question.value = ''
   loading.value = true
+  waitSec.value = 0
+  clearInterval(waitTimer)
+  waitTimer = setInterval(() => { waitSec.value += 1 }, 1000)
   abortCtrl.value = new AbortController()
   scrollBottom()
   try {
@@ -269,11 +323,13 @@ const ask = async () => {
       degraded: res.degraded
     }
     messages.value.push(msg)
-    typeOut(msg, res.answer)
+    /* 必须用数组里的响应式代理改 content，改原始对象界面不更新（正文被吞的根因） */
+    const rmsg = messages.value[messages.value.length - 1]
+    typeOut(rmsg, res.answer || res.content || '')
     /* 智能追问链：回答底部生成 3 个延伸问题 */
     qaFollowups(q).then(fs => {
       if (fs?.length) {
-        msg.followups = fs
+        rmsg.followups = fs
         scrollBottom()
       }
     }).catch(() => {})
@@ -282,8 +338,15 @@ const ask = async () => {
     if (e?.code === 'ERR_CANCELED' || e?.name === 'CanceledError' || e?.name === 'AbortError') {
       messages.value.push({ key: ++msgKey, role: 'assistant', content: '已停止本次回答。', cancelled: true })
       question.value = q
+    } else {
+      const hint = e?.response?.status === 401 ? '登录已过期，请重新登录后再问。'
+        : e?.code === 'ECONNABORTED' ? '回答超时了，请再问一次。'
+        : '回答失败，请稍后再问一次。'
+      messages.value.push({ key: ++msgKey, role: 'assistant', content: hint, cancelled: true })
+      question.value = q
     }
   } finally {
+    clearInterval(waitTimer)
     loading.value = false
     abortCtrl.value = null
     scrollBottom()
@@ -345,256 +408,295 @@ onMounted(() => {
 </script>
 
 <style scoped>
-/* ============ 宣纸工作台 · 问答 ============ */
-.qa-page { --field-accent: var(--green-deep); }
-.qa-card { position: relative; overflow: hidden; }
+/* ============ 主流 AI 布局 · 稻香主题点缀 ============ */
+/* 问答页占满导航以下视口：内容区去边距去限宽（与地图页同法） */
+:global(body:has(.qa-page) .content) { max-width: none; padding: 0; }
+:global(body:has(.qa-page)) { overflow: hidden; }
 
-/* 卷首干稻穗：纸感页上的实物押角 */
-.qa-ear { position: absolute; top: -6px; width: 44px; height: 110px; z-index: 2; pointer-events: none; opacity: .8; }
-.qa-ear.left { left: 10px; transform: rotate(4deg); }
-.qa-ear.right { right: 10px; transform: rotate(-5deg); }
-.qa-ear .string { stroke: var(--line-strong); stroke-width: 1.4; fill: none; }
-.qa-ear .stem { stroke: var(--green-deep); stroke-width: 1.6; fill: none; }
-.qa-ear .grains ellipse { fill: rgba(143, 106, 44, .34); stroke: rgba(85, 64, 26, .5); stroke-width: .8; }
-.qa-ear.right .grains ellipse { fill: rgba(91, 115, 83, .3); stroke: rgba(61, 81, 56, .5); }
-
-/* 常问木牌：浅木色田签，钉在纸卷上 */
-.quick-row {
-  position: relative; z-index: 1;
-  display: flex; align-items: center; gap: 8px;
-  padding: 12px 64px; overflow-x: auto;
-  border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, rgba(143, 106, 44, .06), transparent);
-}
-.quick-row::-webkit-scrollbar { display: none; }
-.qr-label { flex: none; color: var(--muted); font-size: 9.5px; letter-spacing: .2em; margin-right: 2px; }
-.q-chip {
-  flex: none; position: relative; min-height: 36px; padding: 0 14px 0 20px;
-  border: 1px solid rgba(85, 64, 26, .4); border-radius: 2px;
+.qa-page {
+  --col: 800px;
+  height: calc(100dvh - var(--nav-h, 56px));
+  display: flex; flex-direction: column;
+  /* 暖纸主题背景：晨光金晕 + 稻青/稻金侧晕 + 极淡稿纸横线 + 纸纤维，
+     与全站 body 氛围同源。背景挂在不滚动的页面壳上，对话在 .chat 内滚动，
+     故空状态/对话态背景都固定不动；各层透明度克制，不影响文字对比度。 */
   background:
-    repeating-linear-gradient(92deg, rgba(85, 64, 26, .08) 0 2px, transparent 2px 9px),
-    linear-gradient(180deg, #e8d7b4, #d9c39a);
-  color: #4a3a20; font-size: 12px; cursor: pointer;
-  box-shadow: 0 2px 0 rgba(85, 64, 26, .28), 0 6px 12px -8px rgba(33, 31, 25, .5);
-  transition: transform .18s var(--ease-out), box-shadow .18s ease;
+    radial-gradient(56rem 30rem at 50% -12%, rgba(227, 188, 109, .22), transparent 62%),
+    radial-gradient(40rem 28rem at -6% 88%, rgba(91, 115, 83, .10), transparent 62%),
+    radial-gradient(44rem 30rem at 104% 96%, rgba(201, 154, 74, .14), transparent 62%),
+    repeating-linear-gradient(180deg, transparent 0 35px, rgba(143, 106, 44, .045) 35px 36px),
+    var(--paper-fiber),
+    linear-gradient(180deg, var(--paper-warm, #fdfaf1) 0%, var(--paper, #faf6ea) 46%, #f4ecd6 100%);
+  color: var(--ink, #211f19);
 }
-.q-chip:hover { transform: translateY(-2px); box-shadow: 0 4px 0 rgba(85, 64, 26, .28), 0 10px 16px -8px rgba(33, 31, 25, .5); }
-.q-chip.pulled { animation: tag-pull .18s var(--ease-out); }
-@keyframes tag-pull {
-  0% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
-  100% { transform: translateY(0); }
-}
-.wt-nail { position: absolute; left: 7px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: #6b4a2b; box-shadow: 0 0 0 1px rgba(253, 250, 241, .7); }
 
-/* 聊天区：稿纸横格 + 谷粒水印，高度随卡片伸缩，在卡内自滚动 */
-.chat {
-  flex: 1; height: auto; min-height: 220px;
-  overflow-y: auto; padding: 20px 26px 10px;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 520' fill='none'%3E%3Cpath d='M84 8C78 96 74 188 66 268C60 330 52 402 40 508' stroke='%238f6a2c' stroke-opacity='.14' stroke-width='2.2'/%3E%3Cg stroke='%238f6a2c' stroke-opacity='.12' stroke-width='1.5' fill='%238f6a2c' fill-opacity='.05'%3E%3Cellipse cx='66' cy='40' rx='7' ry='16' transform='rotate(-24 66 40)'/%3E%3Cellipse cx='92' cy='30' rx='7' ry='16' transform='rotate(16 92 30)'/%3E%3Cellipse cx='62' cy='76' rx='7' ry='16' transform='rotate(-26 62 76)'/%3E%3Cellipse cx='90' cy='66' rx='7' ry='16' transform='rotate(14 90 66)'/%3E%3Cellipse cx='58' cy='112' rx='7' ry='16' transform='rotate(-24 58 112)'/%3E%3Cellipse cx='86' cy='102' rx='7' ry='16' transform='rotate(12 86 102)'/%3E%3Cellipse cx='56' cy='148' rx='7' ry='16' transform='rotate(-22 56 148)'/%3E%3Cellipse cx='82' cy='138' rx='7' ry='16' transform='rotate(10 82 138)'/%3E%3C/g%3E%3C/svg%3E") center 40px / 150px auto no-repeat,
-    radial-gradient(rgba(143, 106, 44, .05) 1px, transparent 1.4px),
-    repeating-linear-gradient(180deg, transparent 0 31px, rgba(33, 31, 25, .075) 31px 32px);
-  background-size: 150px auto, 26px 26px, auto;
-  border-left: 1px solid rgba(166, 51, 31, .18);
-  box-shadow: inset 14px 0 24px -22px rgba(166, 51, 31, .5);
+/* ---- 顶栏 ---- */
+.qa-top {
+  flex: none; height: 54px; padding: 0 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  border-bottom: 1px solid rgba(143, 106, 44, .16);
+  background: rgba(253, 250, 241, .55);
+  backdrop-filter: blur(6px);
 }
-/* 一屏：问答卡吃掉书眉以下的全部高度，聊天区在卡内自滚动；矮屏由 v-fit 整体等比缩小，
-   不再按视口高度改聊天区高度 */
-.paper-page { padding-bottom: 20px; }
-.qa-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.qa-card > :deep(.el-card__body) { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-/* 墨绿输入台：金铜麦克风 + 金底提问钮，参考深绿金穗版 */
-.input-row.ink-panel {
-  background: linear-gradient(160deg, #26382a, #1c2b1f 80%);
-  border: 1px solid #3d5438;
-  outline: 1px solid rgba(143, 106, 44, .35);
-  outline-offset: 2px;
-  padding: 10px 12px;
+.qa-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.qa-brand-text { display: flex; flex-direction: column; line-height: 1.25; }
+.qa-brand-text strong { font-size: 15px; font-weight: 650; }
+.qa-brand-text span { font-size: 12px; color: var(--paper-muted, #4c4638); }
+.top-tool {
+  flex: none; height: 36px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--ink-15, rgba(33,31,25,.15)); background: transparent;
+  color: var(--ink-3, #3c362a); font-size: 13px; cursor: pointer;
+  transition: background .18s, border-color .18s;
 }
-.input-row.ink-panel :deep(.el-input__wrapper) { background: rgba(250, 246, 234, .95); box-shadow: 0 0 0 1px rgba(85, 64, 26, .4) inset; }
-.input-row.ink-panel .mic-btn { color: #e3c894; border-color: rgba(227, 200, 148, .5); background: transparent; }
-.input-row.ink-panel .mic-btn.on { color: #f2c1a8; border-color: #c46a4a; }
-.input-row.ink-panel .ask-btn.btn-ink {
-  --el-button-bg-color: #e3c894; --el-button-border-color: #e3c894; --el-button-text-color: #1c2b1f;
-  --el-button-hover-bg-color: #f0dcb0; --el-button-hover-border-color: #f0dcb0; --el-button-hover-text-color: #1c2b1f;
-  font-weight: 600;
-}
-.quick-row .tag-pull { box-shadow: 0 0 0 1px rgba(143, 106, 44, .4) inset; }
-.msg { margin-bottom: 18px; display: flex; gap: 10px; align-items: flex-start; }
-.msg.user { justify-content: flex-end; }
-.msg-pop-enter-active { transition: opacity .3s var(--ease-out), transform .34s var(--ease-out); }
-.msg-pop-enter-from { opacity: 0; transform: translateY(18px) scale(.97); }
-.avatar-col { position: relative; flex: none; }
-/* 草帽檐环：编织纹压在头像外圈 */
-.avatar-col::before {
-  content: ""; position: absolute; inset: -5px; border-radius: 50%;
-  background: repeating-conic-gradient(from 0deg, rgba(143, 106, 44, .55) 0 5deg, rgba(232, 215, 180, .9) 5deg 10deg);
-  -webkit-mask-image: radial-gradient(circle, transparent 0 64%, #000 65% 100%);
-  mask-image: radial-gradient(circle, transparent 0 64%, #000 65% 100%);
-  pointer-events: none;
-}
-.msg.user .avatar-col::before { display: none; }
-.ai-avatar.farmer { border: 2px solid var(--paper-warm); background: var(--green-soft); box-shadow: 0 0 0 1px var(--line-strong); transform-origin: 50% 90%; }
-.ai-avatar.nodding { animation: farmer-nod 1.1s ease-in-out infinite; }
-@keyframes farmer-nod { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(4deg) translateY(1px); } 60% { transform: rotate(-2deg); } }
-.tool-ring { position: absolute; left: 50%; top: -24px; width: 20px; height: 20px; margin-left: -10px; color: var(--gold-ink); pointer-events: none; }
-.tool-icon { position: absolute; inset: 0; width: 20px; height: 20px; opacity: 0; animation: tool-cycle 2.7s ease-in-out infinite; }
-@keyframes tool-cycle { 0%, 28% { opacity: 0; transform: translateY(3px); } 10%, 20% { opacity: 1; transform: translateY(0); } 33%, 100% { opacity: 0; transform: translateY(-3px); } }
+.top-tool:hover { background: var(--gold-soft, #f1e6cb); border-color: rgba(143,106,44,.4); }
 
-/* 气泡：助手=宣纸笺（右下角微卷），用户=墨绿笺 */
-.bubble { max-width: 80%; padding: 12px 16px; border-radius: 2px 10px 10px 2px; font-size: 14px; line-height: 1.8; }
-.msg.assistant .bubble {
-  position: relative;
-  background: linear-gradient(160deg, rgba(253, 250, 241, .96), rgba(241, 230, 203, .9));
-  border: 1px solid var(--line); border-left: 3px solid var(--green-deep);
-  color: var(--ink);
-  box-shadow: 2px 2px 0 rgba(33, 31, 25, .08), 0 10px 20px -16px rgba(33, 31, 25, .6);
+/* ---- 稻穗光球头像 ---- */
+.rice-orb {
+  flex: none; width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, #f7e3ae, #e3bc6d 58%, #c99a4a);
+  box-shadow: 0 2px 8px rgba(143,106,44,.28), inset 0 0 0 1px rgba(143,106,44,.25);
 }
-.msg.assistant .bubble::after {
-  content: ""; position: absolute; right: 0; bottom: 0; width: 16px; height: 16px;
-  background: linear-gradient(315deg, transparent 46%, rgba(143, 106, 44, .3) 50%, rgba(253, 250, 241, .95) 66%, rgba(241, 230, 203, .95) 100%);
-  clip-path: polygon(100% 0, 0 100%, 100% 100%);
-  transform: rotate(180deg);
-  border-radius: 0 0 8px 0;
-  pointer-events: none;
+.rice-orb svg { width: 72%; height: 72%; }
+.rice-orb.sm { width: 34px; height: 34px; }
+.rice-orb.lg { width: 60px; height: 60px; box-shadow: 0 6px 22px rgba(201,154,74,.4), inset 0 0 0 1px rgba(143,106,44,.25); }
+.orb-stem { fill: none; stroke: #7a5a1e; stroke-width: 2; stroke-linecap: round; }
+.orb-grains ellipse { fill: #8f6a2c; }
+.rice-orb.thinking { animation: orb-breathe 1.6s ease-in-out infinite; }
+@keyframes orb-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+
+/* ---- 对话滚动区 ---- */
+.chat { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(143,106,44,.45) transparent; }
+.chat::-webkit-scrollbar { width: 6px; }
+.chat::-webkit-scrollbar-thumb { background: rgba(143,106,44,.4); border-radius: 3px; }
+.chat-col { max-width: var(--col); margin: 0 auto; padding: 28px 24px 24px; }
+
+/* 空状态：问候+建议卡与输入框成组居中（chat 不撑满，composer 跟随其下） */
+.qa-page.empty .chat { flex: 0 1 auto; margin-top: auto; }
+.qa-page.empty .composer-wrap { margin-bottom: auto; padding-top: 18px; background: none; }
+.qa-hero { text-align: center; padding: 8px 0 4px; }
+.qa-hero .rice-orb { margin: 0 auto 18px; }
+.qa-hero h1 { margin: 0 0 10px; font-size: clamp(26px, 4vw, 34px); font-weight: 700; letter-spacing: .01em; }
+.qa-hero p { margin: 0 auto 28px; max-width: 520px; font-size: 14.5px; line-height: 1.7; color: var(--paper-muted, #4c4638); }
+.suggest-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 680px; margin: 0 auto; text-align: left; }
+.suggest-card {
+  display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 12px 16px;
+  border-radius: 16px; border: 1px solid var(--ink-06, rgba(33,31,25,.08));
+  background: #fffdf6; color: var(--ink-2, #2a261f); font-size: 14.5px; cursor: pointer; text-align: left;
+  transition: border-color .18s, background .18s, transform .18s;
 }
-.msg.user .bubble {
-  background: var(--green-deep); color: var(--paper-warm);
-  border-radius: 10px 2px 2px 10px;
-  box-shadow: 2px 2px 0 rgba(33, 31, 25, .16);
+.suggest-card:hover { border-color: rgba(143,106,44,.45); background: var(--gold-soft, #f1e6cb); transform: translateY(-1px); }
+.sc-badge {
+  flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  background: var(--gold-soft, #f1e6cb); color: var(--gold-ink, #55401a); font-size: 14px; font-weight: 650;
 }
-.cancelled-bubble { opacity: .7; border-left-color: var(--muted) !important; }
-.citations { margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.cite-label { color: var(--muted); font-size: 10px; letter-spacing: .12em; }
+.sc-text { flex: 1; line-height: 1.45; }
+.sc-arrow { color: var(--gold, #8f6a2c); opacity: 0; transition: opacity .18s; }
+.suggest-card:hover .sc-arrow { opacity: 1; }
+
+/* ---- 消息 ---- */
+.msg { margin-bottom: 30px; animation: msg-in .32s ease both; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.msg.user { display: flex; justify-content: flex-end; }
+.user-bubble {
+  max-width: 75%; padding: 11px 17px; border-radius: 20px 20px 6px 20px;
+  background: #f3e8cf; color: var(--ink, #211f19);
+  font-size: 15.5px; line-height: 1.65; white-space: pre-wrap; word-break: break-word;
+}
+.msg.assistant { display: flex; gap: 14px; }
+.ai-body { flex: 1; min-width: 0; padding-top: 2px; }
+.ai-name { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; margin-bottom: 7px; }
+.ai-tag {
+  font-size: 11px; font-weight: 500; color: var(--gold-ink, #55401a);
+  background: var(--gold-soft, #f1e6cb); border-radius: 999px; padding: 1px 8px;
+}
+.ai-text { font-size: 15.5px; line-height: 1.85; color: var(--ink-2, #2a261f); word-break: break-word; }
+.cancelled-text { color: var(--paper-muted, #4c4638); }
+
+/* 来源 chips */
+.citations { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.cite-label { font-size: 12px; color: var(--paper-muted, #4c4638); margin-right: 2px; }
 .cite-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: 32px; padding: 0 10px;
-  border: 1px solid var(--line-strong); border-radius: 2px;
-  background: rgba(250, 246, 234, .8); color: var(--ink-2);
-  font-size: 11.5px; cursor: pointer;
-  transition: border-color .2s, color .2s, transform .2s;
+  display: inline-flex; align-items: center; gap: 7px; max-width: 100%;
+  height: 32px; padding: 0 12px 0 5px; border-radius: 999px;
+  border: 1px solid var(--ink-06, rgba(33,31,25,.1)); background: #fffdf6;
+  color: var(--ink-3, #3c362a); font-size: 13px; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: border-color .18s, background .18s;
 }
-.cite-chip:hover { border-color: var(--cinnabar); color: var(--cinnabar-deep); transform: translateY(-1px); }
-.cite-no { font-family: var(--mono); font-size: 10px; line-height: 16px; min-width: 16px; text-align: center; background: var(--cinnabar); color: var(--paper-warm); }
-.qa-footer { margin-top: 8px; font-size: 12px; color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.disclaimer { font-size: 10.5px; }
-.feedback { display: flex; gap: 2px; }
-.followup-row { margin-top: 10px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.fu-label { color: var(--muted); font-size: 10.5px; }
+.cite-chip:hover { border-color: rgba(143,106,44,.5); background: var(--gold-soft, #f1e6cb); }
+.cite-no {
+  flex: none; width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--cinnabar, #a6331f); color: #fff7ea; font-size: 11.5px; font-weight: 650;
+}
+
+/* 操作行：hover 显示 */
+.msg-actions { display: flex; gap: 4px; margin-top: 10px; opacity: 0; transition: opacity .18s; }
+.msg.assistant:hover .msg-actions, .msg-actions:focus-within { opacity: 1; }
+@media (hover: none) { .msg-actions { opacity: 1; } }
+.act-btn {
+  display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px;
+  border: none; border-radius: 8px; background: transparent;
+  color: var(--paper-muted, #4c4638); font-size: 12.5px; cursor: pointer;
+}
+.act-btn:hover { background: var(--ink-06, rgba(33,31,25,.06)); color: var(--ink, #211f19); }
+
+/* 追问 */
+.followup-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .fu-chip {
-  min-height: 30px; padding: 0 12px; border: 1px dashed var(--line-strong); border-radius: 999px;
-  background: transparent; color: var(--green-deep); font-size: 11.5px; cursor: pointer;
-  transition: background .2s, border-color .2s;
+  min-height: 36px; padding: 7px 14px; border-radius: 999px;
+  border: 1px solid rgba(143,106,44,.35); background: transparent;
+  color: var(--gold-ink, #55401a); font-size: 13.5px; cursor: pointer; text-align: left;
+  transition: background .18s;
 }
-.fu-chip:hover { background: var(--green-soft); border-style: solid; }
-.followup-row .fu-chip { animation: fu-in .3s var(--ease-out) both; }
-.followup-row .fu-chip:nth-child(2) { animation-delay: .05s; }
-.followup-row .fu-chip:nth-child(3) { animation-delay: .1s; }
-.followup-row .fu-chip:nth-child(4) { animation-delay: .15s; }
-@keyframes fu-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.typing-bubble { display: flex; align-items: center; gap: 6px; }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: dot-bounce 1.2s ease-in-out infinite; }
-.dot:nth-child(2) { animation-delay: .15s; }
-.dot:nth-child(3) { animation-delay: .3s; }
-@keyframes dot-bounce { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(-4px); opacity: 1; } }
-.typing-text { color: var(--muted); font-size: 12px; margin-left: 4px; }
+.fu-chip:hover { background: var(--gold-soft, #f1e6cb); }
 
-/* 输入区：纸卷压脚的一条墨线 */
-.input-row {
-  position: relative; z-index: 1;
-  display: flex; gap: 12px; padding: 14px 18px;
-  border-top: 2px solid var(--ink);
-  background: rgba(250, 246, 234, .9);
-}
-.s-icon { display: inline-flex; color: var(--muted); align-items: center; }
-.mic-btn {
-  position: relative; flex: none; width: 46px; height: 46px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center; cursor: pointer;
-  border: 1px solid var(--line-strong); background: rgba(253, 250, 241, .9); color: var(--ink-2);
-  transition: border-color .2s, color .2s, background .2s, transform .2s;
-}
-.mic-btn:hover { border-color: var(--cinnabar); color: var(--cinnabar-deep); transform: translateY(-1px); }
-.mic-btn.on { border-color: var(--cinnabar); background: var(--cinnabar); color: var(--paper-warm); }
-.mic-wave { position: absolute; right: -26px; display: flex; gap: 3px; align-items: flex-end; height: 18px; }
-.mic-wave i { width: 3px; background: var(--cinnabar); animation: mic-bar .9s ease-in-out infinite; }
-.mic-wave i:nth-child(1) { height: 8px; animation-delay: 0s; }
-.mic-wave i:nth-child(2) { height: 15px; animation-delay: .15s; }
-.mic-wave i:nth-child(3) { height: 10px; animation-delay: .3s; }
-@keyframes mic-bar { 0%, 100% { transform: scaleY(.5); } 50% { transform: scaleY(1); } }
-.ask-btn.el-button {
-  --el-button-bg-color: var(--green-deep); --el-button-border-color: var(--green-deep);
-  --el-button-text-color: var(--paper-warm); --el-button-hover-bg-color: var(--green);
-  --el-button-hover-border-color: var(--green); --el-button-hover-text-color: var(--paper-warm);
-  letter-spacing: .2em; font-weight: 600;
-}
-.stop-btn.el-button { letter-spacing: .15em; display: inline-flex; align-items: center; gap: 8px; }
-.stop-icon { width: 10px; height: 10px; border-radius: 1px; background: currentColor; display: inline-block; }
+/* 思考中 */
+.typing-line { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--paper-muted, #4c4638); padding-top: 2px; }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: #c99a4a; animation: dot-bounce 1.2s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: .15s; }
+.dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dot-bounce { 0%,60%,100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-4px); opacity: 1; } }
 
-/* 引用抽屉（append-to-body，需自带纸感） */
-.cite-drawer { --el-drawer-bg-color: var(--paper-warm); }
-.cite-body { display: flex; flex-direction: column; gap: 10px; }
+/* ---- 输入区 ---- */
+.composer-wrap {
+  flex: none; padding: 10px 24px 14px;
+  /* 底部渐隐纸色：对话滚到输入框上方时自然淡出，不硬切 */
+  background: linear-gradient(180deg, transparent, rgba(246, 238, 218, .82) 38%, rgba(244, 236, 214, .96));
+}
+.composer {
+  max-width: var(--col); margin: 0 auto; padding: 12px 14px 10px;
+  border-radius: 24px; border: 1px solid var(--ink-15, rgba(33,31,25,.15));
+  background: #fffdf8; box-shadow: 0 4px 24px rgba(85,64,26,.08);
+  transition: border-color .18s, box-shadow .18s;
+}
+.composer:focus-within { border-color: rgba(143,106,44,.55); box-shadow: 0 4px 24px rgba(85,64,26,.12), 0 0 0 3px rgba(201,154,74,.16); }
+.composer.listening { border-color: rgba(166,51,31,.5); }
+.composer-input :deep(.el-textarea__inner) {
+  border: none; box-shadow: none; background: transparent; resize: none;
+  font-size: 15.5px; line-height: 1.6; color: var(--ink, #211f19); padding: 2px 4px;
+}
+.composer-input :deep(.el-textarea__inner::placeholder) { color: rgba(76,70,56,.55); }
+.composer-bar { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.composer-tools { display: flex; align-items: center; gap: 8px; }
+.tool-btn {
+  position: relative; width: 38px; height: 38px; border-radius: 50%;
+  border: none; background: transparent; color: var(--ink-3, #3c362a);
+  display: grid; place-items: center; cursor: pointer; transition: background .18s, color .18s;
+}
+.tool-btn:hover { background: var(--ink-06, rgba(33,31,25,.06)); }
+.mic-btn.on { background: var(--cinnabar-soft, #f6ded2); color: var(--cinnabar, #a6331f); }
+.mic-wave { position: absolute; right: -14px; display: inline-flex; gap: 2px; align-items: center; }
+.mic-wave i { width: 3px; border-radius: 2px; background: var(--cinnabar, #a6331f); animation: wave 0.9s ease-in-out infinite; }
+.mic-wave i:nth-child(1) { height: 8px; } .mic-wave i:nth-child(2) { height: 13px; animation-delay: .15s; } .mic-wave i:nth-child(3) { height: 8px; animation-delay: .3s; }
+@keyframes wave { 0%,100% { transform: scaleY(.55); } 50% { transform: scaleY(1); } }
+.listening-tip { font-size: 13px; color: var(--cinnabar, #a6331f); margin-left: 16px; }
+.send-btn {
+  flex: none; width: 38px; height: 38px; border-radius: 50%; border: none;
+  background: var(--cinnabar, #a6331f); color: #fff7ea;
+  display: grid; place-items: center; cursor: pointer;
+  transition: background .18s, opacity .18s, transform .12s;
+}
+.send-btn:hover:not(:disabled) { background: var(--cinnabar-deep, #7f2414); }
+.send-btn:active:not(:disabled) { transform: scale(.94); }
+.send-btn:disabled { opacity: .32; cursor: default; }
+.stop-icon { width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
+.composer-note {
+  max-width: var(--col); margin: 10px auto 0; text-align: center;
+  font-size: 12px; color: rgba(76,70,56,.75); line-height: 1.5;
+}
+
+/* ---- 抽屉（知识延伸 / 引用依据） ---- */
+.sd-sec { margin-bottom: 26px; }
+.sd-sec-t { font-size: 13px; font-weight: 650; letter-spacing: .06em; color: var(--gold-ink, #55401a); margin: 0 0 12px; }
+.sd-row {
+  display: flex; align-items: baseline; gap: 12px; padding: 12px 4px;
+  border-bottom: 1px solid var(--ink-06, rgba(33,31,25,.07));
+  color: var(--ink-2, #2a261f); text-decoration: none;
+}
+.sd-row b { color: var(--cinnabar, #a6331f); font-size: 13px; }
+.sd-row span { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: 14px; line-height: 1.55; }
+.sd-row em { font-style: normal; font-size: 12.5px; color: var(--paper-muted, #4c4638); }
+.sd-note { font-size: 14px; line-height: 1.8; color: var(--ink-3, #3c362a); margin: 0; }
+.paper-tool {
+  height: 40px; padding: 0 18px; margin-right: 10px; border-radius: 999px;
+  border: 1px solid var(--ink-15, rgba(33,31,25,.15)); background: transparent;
+  color: var(--ink-2, #2a261f); font-size: 14px; cursor: pointer;
+}
+.paper-tool.primary { background: #2e4a38; border-color: #2e4a38; color: #f7efdb; }
 .cite-head { display: flex; align-items: baseline; gap: 8px; }
-.cite-head h3 { margin: 0; font-size: 20px; color: var(--ink); line-height: 1.5; }
-.cite-index { color: var(--cinnabar); font-family: var(--mono); }
-.cite-unit { margin: 0; color: var(--muted); font-size: 11px; letter-spacing: .08em; }
-.cite-snippet {
-  margin: 0; padding: 14px 16px;
-  border: 1px solid var(--line); border-left: 3px solid var(--gold-ink);
-  background: rgba(241, 230, 203, .5);
-  font-size: 13px; line-height: 1.95; color: var(--ink-2);
-}
-.cite-empty { color: var(--muted); font-size: 12.5px; }
-.cite-link { min-height: 40px; display: inline-flex; align-items: center; font-size: 12.5px; color: var(--green-deep); }
-.cite-note { margin: 6px 0 0; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 11.5px; color: var(--muted); line-height: 1.8; }
+.cite-index { color: var(--cinnabar, #a6331f); font-weight: 650; }
+.cite-head h3 { margin: 0; font-size: 19px; }
+.cite-unit { color: var(--paper-muted, #4c4638); font-size: 13px; }
+.cite-snippet { font-size: 14.5px; line-height: 1.85; color: var(--ink-2, #2a261f); }
+.cite-empty { color: var(--paper-muted, #4c4638); font-size: 14px; }
+.cite-link { color: var(--gold-ink, #55401a); font-size: 14px; }
+.cite-note { margin-top: 18px; font-size: 12.5px; line-height: 1.7; color: var(--paper-muted, #4c4638); }
 
-@media (max-width: 768px) {
-  .quick-row { padding: 10px 14px; }
-  .qa-ear { display: none; }
-  .chat { padding: 14px 14px 8px; }
-  .bubble { max-width: 92%; }
-  .input-row { flex-wrap: wrap; }
+/* ---- 移动端 ---- */
+@media (max-width: 640px) {
+  .qa-top { padding: 0 14px; }
+  .qa-brand-text span { display: none; }
+  .chat-col { padding: 20px 16px 16px; }
+  .composer-wrap { padding: 8px 12px 10px; }
+  .suggest-grid { grid-template-columns: 1fr; }
+  .user-bubble { max-width: 86%; }
+  .msg.assistant { gap: 10px; }
+  .rice-orb { width: 28px; height: 28px; }
+  .rice-orb.lg { width: 52px; height: 52px; }
+  .composer-note { font-size: 11px; }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .ai-avatar.farmer, .ai-avatar.nodding, .tool-icon, .dot, .q-chip.pulled, .mic-wave i { animation: none; }
-  .msg-pop-enter-active { transition: none; }
+  .msg, .rice-orb.thinking, .dots i, .mic-wave i { animation: none; }
+  .suggest-card, .send-btn, .composer { transition: none; }
 }
 
-/* ===== 茶席对谈（重设计追加）：笺纸气泡 · 脚注签来源 · 案头输入 ===== */
-.qa-card{border:1px solid var(--line-strong);box-shadow:var(--shadow-hover),inset 0 0 0 6px var(--paper),inset 0 0 0 7px var(--line)}
-.quick-row{background:linear-gradient(180deg,rgba(143,106,44,.1),rgba(250,246,234,.4));border-bottom:1px dashed var(--line-strong)}
-.qr-label{color:var(--gold-ink);font-size:11px;font-weight:600}
-.q-chip{min-height:44px;font-size:12.5px}
-.q-chip:focus-visible,.cite-chip:focus-visible,.fu-chip:focus-visible,.mic-btn:focus-visible{outline:2px solid var(--cinnabar);outline-offset:2px}
-.msg.assistant .bubble{outline:1px solid rgba(61,81,56,.28);outline-offset:-6px;padding:16px 20px}
-.msg.user .bubble{outline:1px solid rgba(250,246,234,.35);outline-offset:-6px;padding:14px 18px}
-.cancelled-bubble{opacity:1;color:var(--ink-3)}
-.citations{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line-strong)}
-.cite-label{color:var(--gold-ink);font-size:11px;font-weight:600}
-.cite-chip{min-height:44px;padding:4px 12px;background:var(--gold-soft);border-color:rgba(85,64,26,.55);color:var(--ink-2);font-size:12px;box-shadow:0 2px 0 rgba(85,64,26,.25)}
-.cite-chip:nth-child(odd){transform:rotate(-.6deg)}
-.cite-chip:nth-child(even){transform:rotate(.6deg)}
-.cite-chip:hover{transform:translateY(-2px) rotate(0)}
-.cite-no{background:var(--cinnabar-deep);padding:1px 5px}
-.qa-footer{color:var(--ink-3)}
-.disclaimer{font-size:11px;color:var(--ink-3)}
-.qa-footer :deep(.el-tag){--el-tag-bg-color:var(--gold-soft);--el-tag-border-color:var(--gold-ink);--el-tag-text-color:var(--gold-ink);font-weight:600}
-.feedback :deep(.el-button){min-height:44px;padding:0 10px;color:var(--green-deep);font-size:12px}
-.fu-label{color:var(--ink-3);font-size:11.5px}
-.fu-chip{min-height:44px;padding:4px 14px;color:var(--green-ink);font-size:12px;background:rgba(250,246,234,.75)}
-.typing-bubble{animation:tea-breathe 2.4s ease-in-out infinite;transform-origin:left center}
-@keyframes tea-breathe{0%,100%{opacity:.82;transform:scale(.995)}50%{opacity:1;transform:scale(1.005)}}
-.typing-text{color:var(--ink-3);font-size:12.5px}
-.dot{background:var(--green-deep)}
-.input-row.ink-panel{border-top:4px solid #141f16;box-shadow:inset 0 1px 0 rgba(227,200,148,.55),inset 0 10px 18px -14px rgba(0,0,0,.8)}
-.input-row.ink-panel :deep(.el-input__wrapper){min-height:48px}
-.input-row.ink-panel :deep(.el-input__inner){color:var(--ink);font-size:15px}
-.input-row.ink-panel :deep(.el-input__inner::placeholder){color:var(--ink-3)}
-.ask-btn.el-button,.stop-btn.el-button{min-height:48px;padding-inline:26px}
-.cite-link{min-height:44px;color:var(--green-ink);font-weight:600}
-.cite-unit,.cite-empty,.cite-note{color:var(--ink-3);font-size:12px}
-.cite-index{color:var(--cinnabar-deep);font-weight:700}
-@media (max-width:768px){.msg.assistant .bubble,.msg.user .bubble{padding:13px 15px}.input-row{gap:8px}.ask-btn.el-button,.stop-btn.el-button{flex:1}}
-@media (prefers-reduced-motion:reduce){.typing-bubble,.cite-chip{animation:none;transform:none;transition:none}}
+/* 对话区边界：成卡与背景分层（用户反馈融为一体看不出边界） */
+.qa-page:not(.empty) .chat { padding: 18px 20px 6px; }
+.qa-page:not(.empty) .chat-col {
+  min-height: 100%;
+  background: linear-gradient(180deg, rgba(255,253,247,.96), rgba(253,249,238,.96));
+  border: 1px solid rgba(143,106,44,.32);
+  border-radius: 20px;
+  box-shadow: 0 18px 44px rgba(85,64,26,.16), 0 2px 8px rgba(85,64,26,.08), inset 0 0 0 1px rgba(255,255,255,.7);
+  padding: 30px 34px 28px;
+}
+.qa-page:not(.empty) .composer-wrap { padding-left: 20px; padding-right: 20px; }
+@media (max-width: 760px) {
+  .qa-page:not(.empty) .chat { padding: 12px 12px 4px; }
+  .qa-page:not(.empty) .chat-col { padding: 22px 18px 20px; border-radius: 16px; }
+}
 
+.ai-text.md p { margin: 0 0 10px; }
+.ai-text.md p:last-child { margin-bottom: 0; }
+.ai-text.md strong { color: var(--ink, #211f19); font-weight: 700; }
+.ai-text.md h3, .ai-text.md h4, .ai-text.md h5, .ai-text.md h6 { margin: 16px 0 8px; font-size: 16px; color: var(--ink, #211f19); }
+.ai-text.md ul, .ai-text.md ol { margin: 4px 0 12px; padding-left: 22px; }
+.ai-text.md li { margin-bottom: 6px; }
+.ai-text.md li::marker { color: #a6331f; font-weight: 700; }
+.ai-text.md code { background: rgba(201,154,74,.16); padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+
+/* 卡片固定大小，内部滚动（用户要求） */
+.qa-page:not(.empty) .chat { overflow: hidden; display: flex; }
+.qa-page:not(.empty) .chat-col {
+  flex: 1; height: 100%; min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: rgba(143,106,44,.45) transparent;
+}
+.qa-page:not(.empty) .chat-col::-webkit-scrollbar { width: 6px; }
+.qa-page:not(.empty) .chat-col::-webkit-scrollbar-thumb { background: rgba(143,106,44,.4); border-radius: 3px; }
+.qa-page.empty .chat { overflow-y: auto; }
+
+/* 输入框去内框：全局焦点环不进 composer（用户判丑） */
+.composer .composer-input :deep(.el-textarea__inner),
+.composer .composer-input :deep(.el-textarea__inner:hover),
+.composer .composer-input :deep(.el-textarea__inner:focus) {
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+}
 </style>

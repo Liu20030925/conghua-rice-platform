@@ -11,6 +11,7 @@ import { vReveal } from './directives/reveal'
 import { vGather } from './directives/gather'
 import { installInkEffects } from './directives/ink'
 import { vFit } from './directives/fit'
+import { vTilt } from './directives/tilt'
 
 const app = createApp(App)
 app.use(createPinia())
@@ -20,6 +21,7 @@ app.directive('loading', ElLoading.directive)
 app.directive('reveal', vReveal)
 app.directive('gather', vGather)
 app.directive('fit', vFit)
+app.directive('tilt', vTilt)
 app.mount('#app')
 installInkEffects()
 

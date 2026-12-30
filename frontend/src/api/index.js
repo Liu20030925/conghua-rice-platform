@@ -59,7 +59,7 @@ export const quizSubmit = (answers) => request.post('/quiz/submit', { answers })
 export const quizRank = () => request.get('/quiz/rank')
 
 // 问答
-export const qaAsk = (question, signal) => request.post('/qa/ask', { question }, { signal })
+export const qaAsk = (question, signal) => request.post('/qa/ask', { question }, { signal, timeout: 120000 })
 export const qaHistory = (params) => request.get('/qa/history', { params })
 export const qaFeedback = (data) => request.post('/qa/feedback', data)
 

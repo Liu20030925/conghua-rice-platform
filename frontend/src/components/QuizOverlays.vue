@@ -23,9 +23,29 @@
 
   <el-dialog append-to-body :model-value="resultDialog" @update:model-value="emit('update:resultDialog', $event)" title="本册答题结果" width="520px" class="quiz-result-dialog">
     <div class="result">
-      <p class="paper-kicker">FIELD QUIZ / RESULT</p>
-      <div class="score font-display">{{ result.totalScore }}<small>分</small><span class="score-seal" aria-hidden="true">判</span></div>
-      <p class="result-sub">答对 {{ result.correctCount }} / {{ result.totalCount }} 题</p>
+      <p class="paper-kicker">FIELD QUIZ / HARVEST · 丰收称粮</p>
+      <!-- 杆秤：秤杆随得分倾斜，秤砣滑到斤两刻度 -->
+      <div class="steelyard" aria-hidden="true">
+        <svg viewBox="0 0 320 92">
+          <path class="sy-post" d="M52 88V26M38 88h28" />
+          <g class="sy-beam" :style="{ '--tilt': beamTilt + 'deg' }">
+            <path class="sy-rod" d="M30 22H298" />
+            <path class="sy-marks" d="M90 18v8M130 18v8M170 18v8M210 18v8M250 18v8" />
+            <g class="sy-pan">
+              <path class="sy-string" d="M52 22L34 52M52 22l18 30" />
+              <path class="sy-dish" d="M28 52a24 9 0 0 0 48 0z" />
+              <ellipse class="sy-grain" cx="52" cy="50" rx="17" ry="6" />
+            </g>
+            <g class="sy-weight" :style="{ transform: `translateX(${weightX}px)` }">
+              <path class="sy-string" d="M0 22v14" />
+              <path class="sy-bob" d="M-7 36h14l-3 16H-4z" />
+            </g>
+          </g>
+        </svg>
+        <span class="harvest-seal" aria-hidden="true">丰收</span>
+      </div>
+      <div class="score font-display">{{ result.totalScore }}<small>分</small></div>
+      <p class="result-sub">答对 {{ result.correctCount }} / {{ result.totalCount }} 题 · 本局收粮 <b>{{ grainJin }} 斤</b>（每对一题一斤二两）</p>
       <p v-if="isAdmin" class="result-admin">管理员巡检：本次成绩不计入积分、排行榜与统计</p>
       <div class="result-list">
         <div v-for="(item, index) in result.items" :key="index" class="result-item" :class="{ wrong: !item.correct }">
@@ -45,15 +65,21 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import StageDrawer from './StageDrawer.vue'
 
-defineProps({
+const props = defineProps({
   moreOpen: { type: Boolean, default: false },
   resultDialog: { type: Boolean, default: false },
   rank: { type: Array, default: () => [] },
   result: { type: Object, default: () => ({ items: [] }) },
   isAdmin: { type: Boolean, default: false }
 })
+/* 丰收称粮：每答对一题收一斤二两；秤砣位置与秤杆倾斜随正确率走 */
+const grainJin = computed(() => ((props.result.correctCount || 0) * 1.2).toFixed(1).replace(/\.0$/, ''))
+const ratio = computed(() => (props.result.totalCount ? (props.result.correctCount || 0) / props.result.totalCount : 0))
+const weightX = computed(() => Math.round(96 + ratio.value * 176))
+const beamTilt = computed(() => (2.5 - ratio.value * 5).toFixed(2))
 const emit = defineEmits(['update:moreOpen', 'update:resultDialog', 'reload'])
 
 const tips = [
@@ -125,4 +151,68 @@ const tips = [
 
 /* 结果弹窗页脚按钮触控达标（弹窗挂 body，靠 :deep 穿透） */
 :deep(.el-dialog__footer .el-button) { min-height: 44px; padding-inline: 20px; }
+
+/* ===== 丰收称粮结算 ===== */
+.steelyard { position: relative; margin: 10px auto 0; max-width: 360px; }
+.steelyard svg { width: 100%; height: auto; display: block; overflow: visible; }
+.sy-post { stroke: #55401a; stroke-width: 3; fill: none; stroke-linecap: round; }
+.sy-beam { transform-origin: 52px 22px; animation: beam-settle 1.6s var(--ease-out) both; }
+@keyframes beam-settle {
+  0% { transform: rotate(calc(var(--tilt) * -2.2)); }
+  45% { transform: rotate(calc(var(--tilt) * 1.7)); }
+  72% { transform: rotate(calc(var(--tilt) * .6)); }
+  100% { transform: rotate(var(--tilt)); }
+}
+.sy-rod { stroke: #8f6a2c; stroke-width: 3.5; stroke-linecap: round; }
+.sy-marks { stroke: rgba(85, 64, 26, .55); stroke-width: 1.6; }
+.sy-string { stroke: rgba(85, 64, 26, .7); stroke-width: 1.4; fill: none; }
+.sy-dish { fill: #c9a45c; stroke: #8f6a2c; stroke-width: 1.4; }
+.sy-grain { fill: #e8c476; }
+.sy-weight { transition: transform 1.2s var(--ease-out); }
+.sy-bob { fill: var(--cinnabar); stroke: var(--cinnabar-deep); stroke-width: 1.2; }
+.harvest-seal {
+  position: absolute; right: 2px; top: -4px;
+  display: grid; place-items: center; width: 46px; height: 46px;
+  border: 2.5px solid var(--cinnabar); border-radius: 5px;
+  color: var(--cinnabar-deep); background: rgba(246, 222, 210, .75);
+  font-family: var(--serif); font-size: 15px; font-weight: 700; line-height: 1.15;
+  writing-mode: vertical-rl; letter-spacing: .12em;
+  animation: harvest-stamp .55s var(--ease-out) .9s both;
+}
+@keyframes harvest-stamp {
+  0% { transform: scale(2.4) rotate(-14deg); opacity: 0; }
+  60% { transform: scale(.94) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(6deg); opacity: 1; }
+}
+.result-sub b { color: var(--gold-ink); }
+/* 逐题如粮袋签：对的金、错的朱砂批注 */
+.result-item { border-radius: 3px; margin-bottom: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  .sy-beam, .harvest-seal { animation: none; }
+  .sy-weight { transition: none; }
+}
+
+/* ===== 层级收束：主角=称粮结果（秤+斤两大字）；解析列表退后 ===== */
+.result .paper-kicker { font-size: 9px; letter-spacing: .16em; opacity: .8; }
+.steelyard { max-width: 430px; margin-top: 14px; }
+.harvest-seal { width: 52px; height: 52px; font-size: 17px; }
+.score { margin-top: 8px; font-size: 88px; padding: 4px 40px 12px; }
+.score small { font-size: 18px; }
+.result-sub { margin: 12px 0 6px; font-size: 14px; }
+.result-sub b { font-size: 22px; font-family: var(--display); }
+.result-admin { font-size: 11px; margin-top: 10px; }
+.result-list { margin-top: 22px; padding-top: 6px; border-top: 1px solid var(--line); }
+.result-list::before {
+  content: "逐题解析 · 批注"; display: block; margin-bottom: 4px;
+  color: var(--muted); font-size: 10px; letter-spacing: .18em;
+}
+.result-item { padding: 8px 0 8px 10px; margin-bottom: 2px; opacity: .88; }
+.result-item-head { gap: 9px; }
+.result-item-head span { font-size: 9.5px; }
+.result-item-head b { font-size: 10.5px; padding: 1px 7px; }
+.result-item p { margin-top: 4px; font-size: 11.5px; line-height: 1.7; color: var(--muted); }
+@media (max-width: 560px) {
+  .score { font-size: 68px; }
+  .steelyard { max-width: 320px; }
+}
 </style>

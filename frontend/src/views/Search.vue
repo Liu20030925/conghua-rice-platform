@@ -11,7 +11,7 @@
     </PageBar>
 
     <!-- 大搜索框 -->
-    <form class="big-search fx-card" v-reveal="1" @submit.prevent="doSearch">
+    <form class="big-search fx-card" v-tilt="{ max: 2, lift: 5 }" v-reveal="1" @submit.prevent="doSearch">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2" />
         <path d="m15.5 15.5 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -25,7 +25,7 @@
     <div v-if="!searched" class="search-hints" v-reveal="2">
       <p class="sh-label mono">不知道从哪问起？试试这些</p>
       <div class="sh-grid">
-        <button v-for="q in samples" :key="q" type="button" class="sh-item" @click="doSearch(q)">
+        <button v-for="q in samples" :key="q" type="button" class="sh-item" v-tilt="{ max: 5, lift: 6 }" @click="doSearch(q)">
           <span class="sh-q">{{ q }}</span>
           <span class="sh-go mono">检索 →</span>
         </button>
@@ -45,13 +45,13 @@
       <h2 class="sec-title font-display"><i class="dot dot-green"></i>相关文章</h2>
       <div class="a-grid">
         <router-link v-for="(h, i) in results.articles" :key="h.article.id" :to="`/article/${h.article.id}`"
-          class="a-card fx-card"
+          class="a-card fx-card" v-tilt="{ max: 6, lift: 7 }"
           v-gather="{ dir: i % 2 ? 'right' : 'left', fx: 'fly', delay: 60 + i * 60 }">
           <div class="a-cover">
             <img v-if="h.article.coverImage" :src="h.article.coverImage" :alt="h.article.title" loading="lazy" decoding="async" />
-            <span class="score-chip">相关度 {{ Math.round(h.score * 100) }}%</span>
+            <span class="score-chip" data-depth style="--depth:30px">相关度 {{ Math.round(h.score * 100) }}%</span>
           </div>
-          <div class="a-body">
+          <div class="a-body" data-depth style="--depth:16px">
             <h3>{{ h.article.title }}</h3>
             <p>{{ h.article.summary }}</p>
             <span class="a-meta">{{ h.article.categoryName }} · {{ h.article.viewCount || 0 }} 次浏览</span>
@@ -65,11 +65,11 @@
     <section v-if="searched && results.knowledge.length" class="sec" v-reveal="3">
       <h2 class="sec-title font-display"><i class="dot dot-gold"></i>知识库资料</h2>
       <div class="k-list">
-        <div v-for="(k, i) in results.knowledge" :key="i" class="k-card"
+        <div v-for="(k, i) in results.knowledge" :key="i" class="k-card" v-tilt="{ max: 3.5, lift: 5 }"
           v-gather="{ dir: i % 2 ? 'down' : 'up', fx: 'fly', delay: 80 + i * 60 }">
           <div class="k-head">
             <span class="k-title font-display">{{ k.title }}</span>
-            <span class="k-score">{{ Math.round(k.score * 100) }}%</span>
+            <span class="k-score" data-depth style="--depth:24px">{{ Math.round(k.score * 100) }}%</span>
           </div>
           <p class="k-snippet">{{ k.snippet }}</p>
           <span v-if="k.sourceUnit" class="k-src">来源：{{ k.sourceUnit }}</span>
@@ -363,5 +363,60 @@ watch(() => route.query.q, (q) => { if (q && q !== kw.value) doSearch(q) }, { im
 .search-page :deep(.el-empty__description p){font-family:var(--serif);color:var(--muted);letter-spacing:.06em}
 @media(max-width:640px){.big-search{padding:10px}.search-btn{flex:1}.sh-item{min-height:52px}}
 @media(prefers-reduced-motion:reduce){.sh-item,.a-card,.a-cover img,.search-btn{transition:none}.sh-item:hover,.a-card:hover,.search-btn:hover{transform:none}.search-btn:active::after{animation:none}}
+
+
+/* ===== 检索 3D：长卷索引——铜镜日光搜索台、档案签结果卡 ===== */
+.big-search{transform-style:preserve-3d;
+  box-shadow:0 26px 40px -26px rgba(33,31,25,.65),inset 0 0 0 4px #faf6ea,inset 0 0 0 5px var(--line)}
+/* 聚焦：铜镜聚日，金色光圈一圈圈扩散 */
+.big-search:focus-within{
+  box-shadow:0 26px 40px -24px rgba(143,106,44,.7),
+    0 0 0 2px rgba(208,165,95,.85),0 0 0 7px rgba(208,165,95,.28),0 0 34px rgba(208,165,95,.5),
+    inset 0 0 0 4px #faf6ea,inset 0 0 0 5px var(--gold-ink);
+  animation:mirror-sun 2.4s ease-in-out infinite}
+@keyframes mirror-sun{
+  0%,100%{box-shadow:0 26px 40px -24px rgba(143,106,44,.7),0 0 0 2px rgba(208,165,95,.85),0 0 0 7px rgba(208,165,95,.28),0 0 30px rgba(208,165,95,.42),inset 0 0 0 4px #faf6ea,inset 0 0 0 5px var(--gold-ink)}
+  50%{box-shadow:0 26px 40px -24px rgba(143,106,44,.7),0 0 0 2px rgba(208,165,95,.95),0 0 0 11px rgba(208,165,95,.16),0 0 46px rgba(208,165,95,.62),inset 0 0 0 4px #faf6ea,inset 0 0 0 5px var(--gold-ink)}}
+.index-seal{transition:transform .45s var(--ease-out),box-shadow .45s}
+.big-search:hover .index-seal{transform:rotate(6deg) translateY(-3px) scale(1.06)}
+.big-search:focus-within .index-seal{transform:rotate(0deg) translateY(-4px) scale(1.1);
+  box-shadow:inset 0 0 0 1.5px #faf6ea,inset 0 0 0 3px var(--cinnabar),0 12px 20px -10px rgba(166,51,31,.75)}
+.search-btn{box-shadow:0 10px 18px -10px rgba(38,56,42,.8),inset 0 1px 0 rgba(253,250,241,.35)}
+/* 示例问句：索引签依次浮起 */
+.sh-item{transform-style:preserve-3d}
+.sh-grid .sh-item{animation:tag-in .55s var(--ease-out) both}
+.sh-grid .sh-item:nth-child(2){animation-delay:.06s}.sh-grid .sh-item:nth-child(3){animation-delay:.12s}
+.sh-grid .sh-item:nth-child(4){animation-delay:.18s}.sh-grid .sh-item:nth-child(5){animation-delay:.24s}
+.sh-grid .sh-item:nth-child(6){animation-delay:.3s}
+@keyframes tag-in{from{opacity:0;translate:0 16px}to{opacity:1;translate:0 0}}
+.sh-item::before{box-shadow:0 5px 10px -6px rgba(143,106,44,.8)}
+/* 文章结果：档案签——左侧装订孔、封面装裱、相关度朱砂签浮起 */
+.a-card{transform-style:preserve-3d;overflow:visible}
+.a-card .a-cover{border-radius:3px 3px 0 0}
+.a-body{background-image:radial-gradient(circle at 9px 50%,rgba(143,106,44,.35) 2.4px,transparent 3px);background-size:18px 34px;background-repeat:repeat-y;background-position:left top}
+.a-grid .a-card .a-cover,.a-grid .a-card .a-body{animation:tag-in .6s var(--ease-out) both}
+.a-grid .a-card:nth-child(2) .a-cover,.a-grid .a-card:nth-child(2) .a-body{animation-delay:.07s}
+.a-grid .a-card:nth-child(3) .a-cover,.a-grid .a-card:nth-child(3) .a-body{animation-delay:.14s}
+.a-grid .a-card:nth-child(4) .a-cover,.a-grid .a-card:nth-child(4) .a-body{animation-delay:.21s}
+.a-grid .a-card:nth-child(5) .a-cover,.a-grid .a-card:nth-child(5) .a-body{animation-delay:.28s}
+.a-grid .a-card:nth-child(6) .a-cover,.a-grid .a-card:nth-child(6) .a-body{animation-delay:.35s}
+.score-chip{box-shadow:0 10px 18px -8px rgba(166,51,31,.75),inset 0 0 0 1.5px rgba(250,246,234,.65)}
+.a-card:hover .score-chip{transform:rotate(-2deg) scale(1.07)}
+.score-chip{transition:transform .3s var(--ease-out)}
+/* 知识库条目：长卷横格纸，编号水印、相关度金签浮起 */
+.k-card{transform-style:preserve-3d}
+.k-list .k-card{animation:tag-in .55s var(--ease-out) both}
+.k-list .k-card:nth-child(2){animation-delay:.06s}.k-list .k-card:nth-child(3){animation-delay:.12s}
+.k-list .k-card:nth-child(4){animation-delay:.18s}.k-list .k-card:nth-child(5){animation-delay:.24s}
+.k-list .k-card:nth-child(6){animation-delay:.3s}
+.k-score{box-shadow:0 8px 16px -8px rgba(143,106,44,.85)}
+.sec-title .dot{box-shadow:0 4px 9px -4px rgba(33,31,25,.7)}
+@media (prefers-reduced-motion:reduce){
+  .big-search:focus-within{animation:none}
+  .index-seal,.score-chip{transition:none}
+  .big-search:hover .index-seal,.big-search:focus-within .index-seal{transform:rotate(-3deg)}
+  .sh-grid .sh-item,.a-grid .a-card .a-cover,.a-grid .a-card .a-body,.k-list .k-card{animation:none}
+  .a-card:hover .score-chip{transform:rotate(2deg)}
+}
 
 </style>

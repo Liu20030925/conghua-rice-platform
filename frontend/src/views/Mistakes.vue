@@ -17,9 +17,9 @@
     <template v-if="!loading && total > 0">
       <!-- 聚光签牌：按知识点排成一排，当前那张站在光下放大，两侧依次缩小退后 -->
       <div class="st-stats mk-stats" v-gather="{ dir: 'up', fx: 'fly' }">
-        <div class="st-stat"><b class="font-display">{{ total }}</b><span>待订正的错题</span></div>
-        <div class="st-stat"><b class="font-display">{{ groups.length }}</b><span>涉及知识点</span></div>
-        <div class="st-stat"><b class="font-display">{{ groups[0]?.tag || '—' }}</b><span>错得最多的知识点</span></div>
+        <div class="st-stat" v-tilt="{ max: 7, lift: 6 }"><b class="font-display" data-depth style="--depth:22px">{{ total }}</b><span>待订正的错题</span></div>
+        <div class="st-stat" v-tilt="{ max: 7, lift: 6 }"><b class="font-display" data-depth style="--depth:22px">{{ groups.length }}</b><span>涉及知识点</span></div>
+        <div class="st-stat" v-tilt="{ max: 7, lift: 6 }"><b class="font-display" data-depth style="--depth:22px">{{ groups[0]?.tag || '—' }}</b><span>错得最多的知识点</span></div>
       </div>
 
       <div class="spot-stage" role="tablist" aria-label="按知识点选择错题" v-gather="{ dir: 'up', fx: 'fly', delay: 80 }">
@@ -403,4 +403,114 @@ onMounted(loadMistakes)
   .explain-box { animation: none; }
   .ai-exp-btn, .mk-btn { transition: none; }
 }
+
+/* ============================================================
+   朱砂批注 3D：错题卡堆叠如批改作业纸，签牌带稻穗书签，
+   「错」印落章，统计牌倾斜浮起
+   ============================================================ */
+.mk-stats .st-stat { transform-style: preserve-3d; }
+.mk-stats .st-stat b { display: inline-block; }
+
+/* 聚光签牌 = 批注签 + 书签带：顶沿朱砂带 + 稻粒点阵 */
+.spot-tag {
+  background:
+    radial-gradient(circle at 16px 14px, rgba(208, 165, 95, .55) 2.2px, transparent 3px),
+    radial-gradient(circle at 28px 10px, rgba(208, 165, 95, .4) 1.8px, transparent 2.6px),
+    radial-gradient(circle at 38px 16px, rgba(143, 106, 44, .4) 1.6px, transparent 2.4px),
+    linear-gradient(165deg, var(--paper-warm), rgba(242, 232, 210, .92));
+  box-shadow:
+    0 3px 0 rgba(166, 51, 31, .22),
+    0 22px 38px -26px rgba(33, 31, 25, .75);
+}
+.spot-tag:hover { filter: brightness(1.03); }
+.spot-tag.on {
+  box-shadow:
+    0 3px 0 rgba(166, 51, 31, .4),
+    0 0 22px rgba(208, 165, 95, .38),
+    0 30px 48px -26px rgba(127, 36, 20, .75);
+}
+.spot-tag.on::after { animation: stamp-in .42s var(--ease-out); }
+@keyframes stamp-in {
+  0% { transform: rotate(16deg) scale(1.9); opacity: 0; }
+  60% { transform: rotate(4deg) scale(.94); opacity: 1; }
+  100% { transform: rotate(6deg) scale(1); opacity: 1; }
+}
+.sp-meter { height: 4px; border-radius: 2px; overflow: hidden; }
+.sp-meter i { box-shadow: 0 0 8px rgba(166, 51, 31, .55); transition: width .45s var(--ease-out); }
+
+/* 错题面板：多层纸堆叠影（底下还压着几张批改纸） */
+.mk-panel {
+  box-shadow:
+    0 5px 0 -2px rgba(250, 246, 234, .9),
+    0 6px 0 -1px rgba(166, 51, 31, .18),
+    0 11px 0 -4px rgba(242, 232, 210, .85),
+    0 12px 0 -3px rgba(166, 51, 31, .12),
+    0 34px 52px -34px rgba(33, 31, 25, .8);
+}
+.mg-seal { box-shadow: 0 6px 14px -8px rgba(127, 36, 20, .85); transition: transform var(--dur-fast) var(--ease-out); }
+.mk-panel:hover .mg-seal { transform: rotate(2deg) scale(1.1); }
+
+/* 每道错题：一张微斜的批注纸片，hover 扶正浮起 */
+.mk-scroll { perspective: 1200px; }
+.mk-item {
+  margin: 12px 6px 14px 2px;
+  padding: 16px 16px 14px 18px;
+  border: 1px solid rgba(166, 51, 31, .22);
+  border-left: 3px solid rgba(166, 51, 31, .5);
+  border-radius: 2px;
+  background:
+    radial-gradient(circle at calc(100% - 18px) 16px, rgba(208, 165, 95, .35) 2px, transparent 3px),
+    radial-gradient(circle at calc(100% - 30px) 11px, rgba(208, 165, 95, .28) 1.6px, transparent 2.6px),
+    linear-gradient(168deg, rgba(253, 250, 241, .96), rgba(246, 236, 216, .88));
+  box-shadow:
+    0 3px 0 rgba(166, 51, 31, .14),
+    0 18px 30px -24px rgba(33, 31, 25, .75);
+  transform: rotate(-.32deg);
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast), border-color var(--dur-fast);
+}
+.mk-item:nth-child(even) { transform: rotate(.3deg); }
+.mk-item:hover {
+  transform: rotate(0deg) translateY(-4px);
+  border-color: rgba(166, 51, 31, .45);
+  box-shadow:
+    0 4px 0 rgba(166, 51, 31, .2),
+    0 0 0 1px rgba(208, 165, 95, .35),
+    0 28px 42px -24px rgba(127, 36, 20, .65);
+}
+.mk-item::before {
+  left: -30px; top: 14px; font-size: 21px;
+  text-shadow: 0 2px 0 rgba(246, 222, 210, .9);
+  transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast);
+}
+.mk-item:hover::before { transform: rotate(3deg) scale(1.3); color: var(--cinnabar); }
+.ans { transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast); }
+.ans.wrong { transform: rotate(-1.2deg); box-shadow: 0 8px 16px -12px rgba(127, 36, 20, .8); }
+.ans.right { transform: rotate(.8deg); }
+.mk-item:hover .ans.wrong { transform: rotate(0deg) translateY(-1px); }
+.mk-item:hover .ans.right {
+  transform: rotate(0deg) translateY(-1px);
+  box-shadow: 0 0 14px rgba(208, 165, 95, .45);
+}
+/* AI 讲解：批注页翻开 */
+.explain-box {
+  transform-origin: 50% 0;
+  box-shadow: 0 20px 34px -24px rgba(33, 31, 25, .8);
+  animation: exp-flip .38s var(--ease-out);
+}
+@keyframes exp-flip {
+  from { opacity: 0; transform: perspective(900px) rotateX(-14deg) translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.ai-exp-btn .exp-arrow { display: inline-block; transition: transform var(--dur-fast) var(--ease-out); }
+.ai-exp-btn:hover .exp-arrow { transform: translateY(2px); }
+.ai-exp-btn.open .exp-arrow { transform: rotate(180deg); }
+.mk-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 24px -16px rgba(33, 31, 25, .8); }
+
+@media (prefers-reduced-motion: reduce) {
+  .spot-tag.on::after, .explain-box { animation: none; }
+  .mk-item, .mk-item:nth-child(even), .mk-item:hover { transform: none; }
+  .mk-item, .mk-item::before, .ans, .mg-seal, .sp-meter i, .ai-exp-btn .exp-arrow { transition: none; }
+  .mk-btn:hover { transform: none; }
+}
+
 </style>

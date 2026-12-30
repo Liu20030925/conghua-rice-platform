@@ -11,6 +11,7 @@
             <span class="brand-name font-callig">从化香米</span>
             <span class="brand-sub">INK SCROLL · 稻田长卷</span>
           </span>
+          <span class="brand-home-tag" aria-hidden="true">首页</span>
         </router-link>
 
         <nav class="menu" aria-label="主导航" @mouseleave="hoverOff = ''">
@@ -34,11 +35,78 @@
           </div>
         </nav>
 
-        <form class="nav-search" role="search" @submit.prevent="emit('search')">
-          <label class="sr-only" for="desktop-search">全站搜索</label>
-          <input id="desktop-search" :value="searchKw" @input="emit('update:searchKw', $event.target.value)" type="search" placeholder="检索稻田…" maxlength="60">
-          <button type="submit" aria-label="提交搜索">⌕</button>
-        </form>
+        <div ref="searchWrap" class="search-wrap">
+          <form class="nav-search" role="search" @submit.prevent="submitSearch">
+            <label class="sr-only" for="desktop-search">全站搜索</label>
+            <input id="desktop-search" :value="searchKw" type="search" placeholder="检索稻田…" maxlength="60"
+              autocomplete="off" role="combobox" aria-expanded="panelOpen" aria-controls="search-panel"
+              @input="onSearchInput" @focus="openPanel" @keydown="onSearchKey">
+            <button type="submit" aria-label="提交搜索">⌕</button>
+          </form>
+
+          <!-- 搜索引擎式下拉：历史 / 热门推荐 / 猜你想搜；输入时变联想结果 -->
+          <transition name="search-drop">
+            <div v-if="panelOpen" id="search-panel" class="search-panel" role="listbox" aria-label="搜索推荐">
+              <template v-if="!searchKw.trim()">
+                <section v-if="history.length" class="sp-sec">
+                  <header><span>历史搜索</span>
+                    <button type="button" class="sp-clear" @click="clearHistory">清空</button>
+                  </header>
+                  <div class="sp-tags">
+                    <button v-for="h in history" :key="h" type="button" class="sp-tag"
+                      @click="pickKeyword(h)">{{ h }}</button>
+                  </div>
+                </section>
+                <section class="sp-sec">
+                  <header><span>热门推荐</span><i class="sp-hot-seal" aria-hidden="true">热</i></header>
+                  <ol class="sp-list">
+                    <li v-for="(a, i) in hotArticles" :key="a.id">
+                      <button type="button" class="sp-row" :class="{ active: activeIdx === i }"
+                        @mouseenter="activeIdx = i" @click="pickArticle(a)">
+                        <b class="sp-rank" :class="{ top: i < 3 }">{{ i + 1 }}</b>
+                        <span class="sp-title">{{ a.title }}</span>
+                        <span v-if="a.viewCount" class="sp-views mono">{{ a.viewCount }} 阅</span>
+                      </button>
+                    </li>
+                    <li v-if="!hotArticles.length" class="sp-empty">热门文章加载中…</li>
+                  </ol>
+                </section>
+                <section class="sp-sec">
+                  <header><span>猜你想搜</span></header>
+                  <div class="sp-tags">
+                    <button v-for="q in guesses" :key="q" type="button" class="sp-tag guess"
+                      @click="pickKeyword(q)">{{ q }}</button>
+                  </div>
+                </section>
+              </template>
+              <template v-else>
+                <section class="sp-sec">
+                  <header><span>{{ suggesting ? '联想中…' : '联想结果' }}</span></header>
+                  <ol class="sp-list">
+                    <li>
+                      <button type="button" class="sp-row" :class="{ active: activeIdx === -1 }"
+                        @mouseenter="activeIdx = -1" @click="pickKeyword(searchKw.trim())">
+                        <b class="sp-rank search-ico">⌕</b>
+                        <span class="sp-title">搜索「{{ searchKw.trim() }}」</span>
+                      </button>
+                    </li>
+                    <li v-for="(a, i) in suggestions" :key="a.id">
+                      <button type="button" class="sp-row" :class="{ active: activeIdx === i }"
+                        @mouseenter="activeIdx = i" @click="pickArticle(a)">
+                        <b class="sp-rank">文</b>
+                        <span class="sp-title">{{ a.title }}</span>
+                        <span v-if="a.categoryName" class="sp-views">{{ a.categoryName }}</span>
+                      </button>
+                    </li>
+                    <li v-if="!suggesting && !suggestions.length" class="sp-empty">
+                      没有联想到的文章，回车全卷检索
+                    </li>
+                  </ol>
+                </section>
+              </template>
+            </div>
+          </transition>
+        </div>
 
         <div class="right">
           <template v-if="isLogin">
@@ -83,7 +151,9 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { articlePage, semanticSearch } from '../api'
 
 const props = defineProps({
   menus: { type: Array, default: () => [] },
@@ -107,6 +177,126 @@ const progressEl = ref(null)
 defineExpose({ progressEl })
 
 const isActive = (path) => props.currentPath.startsWith(path)
+
+/* ---------- 搜索下拉推荐（搜索引擎式） ---------- */
+const router = useRouter()
+const searchWrap = ref(null)
+const panelOpen = ref(false)
+const activeIdx = ref(-2)
+const hotArticles = ref([])
+const suggestions = ref([])
+const suggesting = ref(false)
+const guesses = [
+  '香米怎么煮更好吃', '丝苗米为什么叫丝苗', '新米怎么存放',
+  '垩白是什么', '晚造稻和早造稻', '稻田靠什么水灌溉'
+]
+const HISTORY_KEY = 'rice-search-history'
+const history = ref([])
+try { history.value = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]') } catch { history.value = [] }
+
+let hotLoaded = false
+let suggestTimer = null
+let suggestSeq = 0
+
+const loadHot = async () => {
+  if (hotLoaded) return
+  hotLoaded = true
+  try {
+    const res = await articlePage({ pageNum: 1, pageSize: 30 })
+    const records = res?.records || res?.list || []
+    hotArticles.value = [...records]
+      .sort((a, b) => (b.viewCount || 0) - (a.viewCount || 0))
+      .slice(0, 6)
+  } catch { hotArticles.value = [] }
+}
+
+const pushHistory = (kw) => {
+  history.value = [kw, ...history.value.filter(h => h !== kw)].slice(0, 8)
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history.value)) } catch { /* 忽略 */ }
+}
+const clearHistory = () => {
+  history.value = []
+  try { localStorage.removeItem(HISTORY_KEY) } catch { /* 忽略 */ }
+}
+
+const openPanel = () => {
+  panelOpen.value = true
+  activeIdx.value = -2
+  loadHot()
+}
+const closePanel = () => { panelOpen.value = false }
+
+const onSearchInput = (e) => {
+  const value = e.target.value
+  emit('update:searchKw', value)
+  panelOpen.value = true
+  activeIdx.value = -2
+  clearTimeout(suggestTimer)
+  const kw = value.trim()
+  if (!kw) { suggestions.value = []; suggesting.value = false; return }
+  suggesting.value = true
+  const seq = ++suggestSeq
+  suggestTimer = setTimeout(async () => {
+    try {
+      const res = await semanticSearch(kw)
+      if (seq !== suggestSeq) return
+      suggestions.value = (res?.articles || []).map(h => h.article || h).slice(0, 6)
+    } catch {
+      if (seq === suggestSeq) suggestions.value = []
+    } finally {
+      if (seq === suggestSeq) suggesting.value = false
+    }
+  }, 280)
+}
+
+const pickKeyword = (kw) => {
+  if (!kw) return
+  emit('update:searchKw', kw)
+  pushHistory(kw)
+  closePanel()
+  router.push({ path: '/search', query: { q: kw } })
+}
+const pickArticle = (a) => {
+  if (props.searchKw.trim()) pushHistory(props.searchKw.trim())
+  closePanel()
+  router.push(`/article/${a.id}`)
+}
+const submitSearch = () => {
+  const kw = props.searchKw.trim()
+  if (kw) pushHistory(kw)
+  closePanel()
+  emit('search')
+}
+
+/* 键盘上下选择、回车确认、Esc 关闭 */
+const flatCount = () => (props.searchKw.trim() ? suggestions.value.length : hotArticles.value.length)
+const onSearchKey = (e) => {
+  if (e.key === 'Escape') { closePanel(); e.target.blur(); return }
+  if (!panelOpen.value) return
+  const count = flatCount()
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    activeIdx.value = Math.min(activeIdx.value + 1, count - 1)
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    activeIdx.value = Math.max(activeIdx.value - 1, props.searchKw.trim() ? -1 : 0)
+  } else if (e.key === 'Enter' && activeIdx.value >= 0) {
+    e.preventDefault()
+    const list = props.searchKw.trim() ? suggestions.value : hotArticles.value
+    const hit = list[activeIdx.value]
+    if (hit) pickArticle(hit)
+  }
+}
+
+/* 点面板外关闭 */
+const onDocPointer = (e) => {
+  if (panelOpen.value && searchWrap.value && !searchWrap.value.contains(e.target)) closePanel()
+}
+document.addEventListener('pointerdown', onDocPointer)
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocPointer)
+  clearTimeout(suggestTimer)
+})
 </script>
 
 <style scoped>
@@ -463,5 +653,182 @@ const isActive = (path) => props.currentPath.startsWith(path)
 @media (prefers-reduced-motion: reduce) {
   .menu-link::before, .menu-link .menu-no, .brand-seal { transition: none; }
   .brand:hover .brand-seal, .menu-link:hover .menu-no { transform: none; }
+}
+
+/* ---------- 搜索下拉推荐面板 ---------- */
+.search-wrap { position: relative; }
+.search-panel {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: -70px;
+  width: 380px;
+  max-width: calc(100vw - 40px);
+  max-height: min(560px, calc(100vh - 120px));
+  overflow-y: auto;
+  padding: 14px 14px 10px;
+  background:
+    radial-gradient(ellipse 120% 60% at 50% -10%, rgba(208, 165, 95, .14), transparent 60%),
+    linear-gradient(180deg, #fdfaf1, #f7f1e2);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  box-shadow:
+    0 34px 54px -28px rgba(58, 42, 14, .5),
+    0 12px 22px -14px rgba(58, 42, 14, .35),
+    inset 0 1px 0 rgba(255, 253, 246, .9);
+  z-index: 120;
+  transform-origin: 70% 0;
+}
+.search-drop-enter-active { transition: opacity .22s ease, transform .3s var(--ease-out); }
+.search-drop-leave-active { transition: opacity .16s ease, transform .2s ease; }
+.search-drop-enter-from, .search-drop-leave-to {
+  opacity: 0; transform: perspective(900px) rotateX(-7deg) translateY(-8px);
+}
+.sp-sec { padding: 4px 2px 10px; }
+.sp-sec + .sp-sec { border-top: 1px dashed var(--line); padding-top: 12px; }
+.sp-sec header {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 9px;
+  color: var(--gold-ink);
+  font-family: var(--mono); font-size: 10px; letter-spacing: .22em;
+}
+.sp-hot-seal {
+  display: grid; place-items: center;
+  width: 16px; height: 16px;
+  border: 1px solid var(--cinnabar); border-radius: 2px;
+  color: var(--cinnabar); font-style: normal;
+  font-family: var(--serif); font-size: 10px; font-weight: 900;
+  transform: rotate(-4deg);
+}
+.sp-clear {
+  margin-left: auto; border: 0; background: transparent; cursor: pointer;
+  color: var(--paper-muted); font-family: var(--sans); font-size: 11px; letter-spacing: 0;
+  min-height: 28px; padding: 0 4px;
+}
+.sp-clear:hover { color: var(--cinnabar); }
+.sp-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.sp-tag {
+  min-height: 34px; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: 999px;
+  background: rgba(255, 253, 246, .75); cursor: pointer;
+  color: var(--ink-2); font-family: var(--sans); font-size: 12px;
+  transition: transform .2s var(--ease-out), border-color .2s, color .2s, box-shadow .2s;
+}
+.sp-tag:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold-ink); color: var(--ink);
+  box-shadow: 0 8px 14px -10px rgba(140, 100, 30, .55);
+}
+.sp-tag.guess { border-style: dashed; }
+.sp-list { margin: 0; padding: 0; list-style: none; }
+.sp-row {
+  display: flex; align-items: center; gap: 11px;
+  width: 100%; min-height: 42px; padding: 6px 8px;
+  border: 0; border-radius: 3px; background: transparent; cursor: pointer;
+  text-align: left; font-family: var(--sans);
+  transition: background .16s ease, transform .2s var(--ease-out);
+}
+.sp-row:hover, .sp-row.active {
+  background: linear-gradient(90deg, rgba(208, 165, 95, .18), rgba(208, 165, 95, .04));
+  transform: translateX(3px);
+}
+.sp-rank {
+  flex: none; width: 20px; height: 20px;
+  display: grid; place-items: center;
+  border-radius: 2px;
+  background: rgba(43, 41, 36, .08);
+  color: var(--ink-3);
+  font-family: var(--mono); font-size: 11px; font-weight: 700;
+}
+.sp-rank.top { background: var(--cinnabar); color: #fdf1e0; }
+.sp-rank.search-ico { background: var(--green-deep); color: var(--paper-warm); font-size: 13px; }
+.sp-title {
+  flex: 1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--ink); font-size: 13px;
+}
+.sp-views { flex: none; color: var(--paper-muted); font-size: 10.5px; }
+.sp-empty { padding: 8px; color: var(--paper-muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .search-drop-enter-active, .search-drop-leave-active,
+  .sp-tag, .sp-row { transition: none; }
+  .sp-tag:hover, .sp-row:hover, .sp-row.active { transform: none; }
+}
+
+/* ---------- 导航点击感加强：像按钮，不像纯文字 ---------- */
+.menu-link {
+  cursor: pointer;
+  border-radius: 3px;
+  padding: 9px 12px;
+}
+.menu-link:hover {
+  background: linear-gradient(180deg, rgba(208, 165, 95, .22), rgba(208, 165, 95, .1));
+  box-shadow: inset 0 0 0 1px rgba(168, 120, 31, .35), 0 6px 14px -10px rgba(140, 100, 30, .6);
+  transform: translateY(-1px);
+}
+.menu-link:active { transform: translateY(0) scale(.97); }
+.menu-link.active {
+  background: linear-gradient(180deg, rgba(166, 51, 31, .12), rgba(208, 165, 95, .16));
+  box-shadow: inset 0 0 0 1px rgba(166, 51, 31, .4);
+  font-weight: 700;
+}
+.menu-link:focus-visible {
+  outline: 2px solid var(--cinnabar);
+  outline-offset: 2px;
+}
+.brand { cursor: pointer; border-radius: 3px; }
+.brand:focus-visible { outline: 2px solid var(--cinnabar); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .menu-link:hover, .menu-link:active { transform: none; }
+}
+
+
+/* ---------- 品牌首页按钮明显化 ---------- */
+.brand {
+  padding: 7px 14px 7px 10px;
+  border: 1.5px solid rgba(120, 92, 40, .55);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fffdf6, #f3ead3);
+  box-shadow:
+    0 3px 0 rgba(120, 92, 40, .38),
+    0 12px 18px -12px rgba(88, 64, 20, .55),
+    inset 0 1px 0 #fff;
+  transition: transform .22s var(--ease-out), box-shadow .22s, border-color .22s, background .22s;
+}
+.brand:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold-ink);
+  background: linear-gradient(180deg, #fffef9, #f8efce);
+  box-shadow:
+    0 6px 0 rgba(120, 92, 40, .42),
+    0 18px 24px -14px rgba(88, 64, 20, .6),
+    inset 0 1px 0 #fff;
+}
+.brand:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(120, 92, 40, .4); }
+.brand-seal {
+  background: var(--cinnabar);
+  color: #fdf1e0;
+  border-color: var(--cinnabar-deep, #8c2b18);
+  box-shadow: 0 4px 10px -4px rgba(166, 51, 31, .65);
+}
+.brand-home-tag {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #3d5a3a, #2c4529);
+  color: #f7efda;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .18em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+.brand:focus-visible { outline: 3px solid var(--cinnabar); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .brand { padding: 6px 11px 6px 8px; }
+  .brand-home-tag { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand { transition: none; }
+  .brand:hover, .brand:active { transform: none; }
 }
 </style>

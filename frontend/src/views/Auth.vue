@@ -23,10 +23,34 @@
       <span class="back-arrow" aria-hidden="true">←</span>
       <span class="back-label">返回首页</span>
     </button>
-    <main ref="panelEl" class="auth-panel">
+    <main ref="panelEl" class="auth-panel" v-tilt="{ max: 4, lift: 3 }">
+    <!-- 卡顶稻田横幅：晨光稻田窄幅渐隐入纸面，梯田等高线金描收边 -->
+    <div class="card-banner" aria-hidden="true">
+      <svg class="banner-contours" viewBox="0 0 560 96" preserveAspectRatio="none">
+        <path d="M-10 78 Q 120 58 250 72 T 570 64" />
+        <path d="M-10 88 Q 140 70 280 82 T 570 76" />
+        <path d="M-10 68 Q 110 50 240 62 T 570 54" />
+      </svg>
+    </div>
     <aside class="auth-brand" aria-hidden="true">
-      <p class="brand-title font-callig">墨田长卷</p>
-      <p class="brand-sub">从化香米 · 一田两境</p>
+      <!-- 金线稻穗图腾：与右上朱砂印左右呼应 -->
+      <svg class="brand-ear" viewBox="0 0 40 64" aria-hidden="true">
+        <path class="ear-stem" d="M20 62 C19 44 19 26 23 6" />
+        <g class="ear-grains">
+          <ellipse cx="14" cy="14" rx="3.2" ry="6.4" transform="rotate(-32 14 14)" />
+          <ellipse cx="27" cy="11" rx="3.2" ry="6.4" transform="rotate(28 27 11)" />
+          <ellipse cx="12.5" cy="25" rx="3.2" ry="6.4" transform="rotate(-36 12.5 25)" />
+          <ellipse cx="28.5" cy="22" rx="3.2" ry="6.4" transform="rotate(32 28.5 22)" />
+          <ellipse cx="12" cy="36" rx="3.2" ry="6.4" transform="rotate(-40 12 36)" />
+          <ellipse cx="29" cy="33" rx="3.2" ry="6.4" transform="rotate(36 29 33)" />
+          <ellipse cx="13" cy="47" rx="3" ry="6" transform="rotate(-44 13 47)" />
+          <ellipse cx="28.5" cy="44" rx="3" ry="6" transform="rotate(40 28.5 44)" />
+        </g>
+        <path class="ear-leaf" d="M20 58 C10 54 4 46 3 36 C11 40 17 48 20 58 Z" />
+      </svg>
+      <p class="brand-title font-callig" data-depth style="--depth:26px">墨田长卷</p>
+      <p class="brand-sub" data-depth style="--depth:16px">从化香米 · 一田两境</p>
+      <span class="brand-seal" data-depth style="--depth:38px" aria-hidden="true">入</span>
     </aside>
 
       <div class="panel-tabs" :data-mode="mode" role="tablist" aria-label="登录注册切换">
@@ -42,11 +66,11 @@
         <el-form :model="loginForm" @submit.prevent="onLogin" class="frm">
           <label class="field">
             <span class="field-label mono">用户名</span>
-            <el-input v-model="loginForm.username" size="default" placeholder="请输入用户名" />
+            <el-input v-model="loginForm.username" size="default" placeholder="请输入用户名" autocomplete="username" name="username" />
           </label>
           <label class="field">
             <span class="field-label mono">密码</span>
-            <el-input v-model="loginForm.password" type="password" size="default" placeholder="请输入密码"
+            <el-input v-model="loginForm.password" type="password" size="default" placeholder="请输入密码" autocomplete="current-password" name="password"
               show-password @keyup.enter="onLogin" />
           </label>
           <el-button class="submit" size="default" :loading="busy" @click="onLogin">入田登录</el-button>
@@ -63,11 +87,11 @@
           <div class="field-row">
             <label class="field">
               <span class="field-label mono">用户名</span>
-              <el-input v-model="regForm.username" size="default" placeholder="3—50 位，登录时使用" />
+              <el-input v-model="regForm.username" size="default" placeholder="3—50 位，登录时使用" autocomplete="off" name="reg-username" />
             </label>
             <label class="field">
               <span class="field-label mono">昵称</span>
-              <el-input v-model="regForm.nickname" size="default" placeholder="选填，显示在个人中心" />
+              <el-input v-model="regForm.nickname" size="default" placeholder="选填，显示在个人中心" autocomplete="off" name="reg-nickname" />
             </label>
           </div>
           <div class="field-row">
@@ -102,11 +126,11 @@
           </div>
           <label class="field">
             <span class="field-label mono">一句话简介</span>
-            <el-input v-model="regForm.bio" size="default" maxlength="200" show-word-limit placeholder="选填，如：想种好自家两亩稻" />
+            <el-input v-model="regForm.bio" size="default" maxlength="200" show-word-limit placeholder="选填，如：想种好自家两亩稻" autocomplete="off" name="reg-bio" />
           </label>
           <label class="field">
             <span class="field-label mono">密码</span>
-            <el-input v-model="regForm.password" type="password" size="default" placeholder="至少 8 位，含字母和数字"
+            <el-input v-model="regForm.password" type="password" size="default" placeholder="至少 8 位，含字母和数字" autocomplete="new-password" name="reg-password"
               show-password @keyup.enter="onRegister" />
           </label>
           <el-button class="submit" size="default" :loading="busy" @click="onRegister">入田注册</el-button>
@@ -115,6 +139,7 @@
           </div>
         </el-form>
       </div>
+      <p class="card-colophon mono" aria-hidden="true">23°33′N · 113°35′E — 流溪河畔 · 北回归线上的稻田</p>
     </main>
   </div>
 </template>
@@ -321,20 +346,12 @@ onMounted(() => {
   if (reduced) return
   const tl = gsap.timeline({ defaults: { ease: 'expo.out' } })
   tl.fromTo('.auth-back', { autoAlpha: 0, y: -8 }, { autoAlpha: 1, y: 0, duration: 0.4 })
-  tl.fromTo('.auth-brand > *', { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.55, stagger: 0.07 }, 0.05)
+  tl.fromTo('.auth-brand > *:not(.brand-seal):not(.brand-ear)', { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.55, stagger: 0.07 }, 0.05)
   tl.fromTo(panelEl.value, { autoAlpha: 0, y: 22 }, { autoAlpha: 1, y: 0, duration: 0.55, clearProps: 'transform' }, 0.1)
-  tl.fromTo('.panel-tabs, .panel-form .field, .panel-form .submit, .panel-form .panel-foot',
-    { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.45, stagger: 0.045, clearProps: 'transform' }, 0.18)
+  tl.fromTo('.panel-tabs', { autoAlpha: 0, y: 12 },
+    { autoAlpha: 1, y: 0, duration: 0.45, clearProps: 'transform' }, 0.18)
 })
 
-/* 登录 ↔ 注册：交叉滑入 */
-watch(mode, (m) => {
-  if (reduced) return
-  nextTick(() => {
-    const el = m === 'login' ? loginPanel.value : registerPanel.value
-    if (el) gsap.fromTo(el, { autoAlpha: 0, x: m === 'login' ? -16 : 16 }, { autoAlpha: 1, x: 0, duration: 0.32, ease: 'expo.out' })
-  })
-})
 </script>
 
 <style>
@@ -342,7 +359,7 @@ watch(mode, (m) => {
 </style>
 
 <style scoped>
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 .field-row .field { margin-bottom: 0; }
-@media (max-width: 640px) { .field-row { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .field-row { grid-template-columns: 1fr; } }
 </style>

@@ -32,13 +32,13 @@
         </div>
 
         <div class="tier-row" :class="{ 'mode-auto': !picking }" role="radiogroup" aria-label="难度选择">
-          <button v-for="(d, i) in tiers" :key="d.key" type="button" role="radio" class="tier-card"
+          <button v-for="(d, i) in tiers" :key="d.key" type="button" role="radio" class="tier-card" v-tilt="{ max: 6, lift: 8 }"
             :class="['c-' + d.key, { on: picking && diff === d.key }]" :aria-checked="picking && diff === d.key"
             :tabindex="picking ? 0 : -1" @click="choose(d.key)">
             <span class="tier-sheen" aria-hidden="true"></span>
             <span class="tier-no mono">TIER 0{{ i + 1 }}</span>
             <span class="tier-mark font-callig" aria-hidden="true">{{ d.mark }}</span>
-            <b class="tier-name font-display">{{ d.label }}</b>
+            <b class="tier-name font-display" data-depth style="--depth:24px">{{ d.label }}</b>
             <span class="tier-tag">{{ d.desc }}</span>
             <span class="tier-body">{{ d.body }}</span>
             <span class="tier-foot mono">{{ !picking ? 'AI 会在这三档之间为你选' : (diff === d.key ? '● 已选这一档' : '点一下选它') }}</span>
@@ -78,7 +78,7 @@
     <!-- 结果页：分数与建议固定在上，逐题解析在卡内滚动 -->
     <el-card v-else class="ad-card fx-card" v-gather="{ dir: 'up', fx: 'zoom', delay: 120 }">
       <div class="result-head">
-        <div class="score-ring" :class="scoreClass">
+        <div class="score-ring" v-tilt="{ max: 8, base: -2, lift: 6 }" :class="scoreClass">
           <b class="font-display">{{ result.correctCount }}/{{ result.totalCount }}</b>
           <span>答对题数</span>
         </div>
@@ -481,4 +481,118 @@ const grade = async () => {
   .q-opt { transition: none; }
   .q-opt:hover { transform: none; }
 }
+
+/* ============================================================
+   梯田分级 3D：三档如梯田台阶逐级升高，卡面等高线，
+   选中档朱砂/稻金光晕脉冲，开关稻粒点亮
+   ============================================================ */
+.tier-row { perspective: 1300px; padding-bottom: 8px; }
+/* 台阶：基础档在田脚，进阶抬一阶，高阶再抬一阶（margin 不与 tilt transform 打架） */
+.tier-card:nth-child(1) { margin-bottom: 0; }
+.tier-card:nth-child(2) { margin-bottom: 20px; }
+.tier-card:nth-child(3) { margin-bottom: 40px; }
+.tier-card {
+  transform-style: preserve-3d;
+  /* 等高线纹理：同心弧线从卡底漫上来，像俯瞰梯田 */
+  background:
+    repeating-radial-gradient(ellipse 160% 84% at 50% 124%,
+      transparent 0 20px,
+      color-mix(in srgb, var(--tc) 15%, transparent) 20px 21.5px,
+      transparent 21.5px 42px,
+      color-mix(in srgb, var(--tc) 10%, transparent) 42px 43.5px),
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(61, 81, 56, .07) 27px 28px),
+    linear-gradient(165deg, var(--paper-warm), var(--paper) 78%);
+  /* 台阶立面：底部多层硬影，像田埂的土层 */
+  box-shadow:
+    0 4px 0 color-mix(in srgb, var(--tc) 34%, rgba(85, 64, 26, .5)),
+    0 9px 0 rgba(85, 64, 26, .16),
+    0 26px 40px -26px rgba(33, 31, 25, .7);
+}
+.tier-card:hover {
+  box-shadow:
+    0 4px 0 color-mix(in srgb, var(--tc) 45%, rgba(85, 64, 26, .5)),
+    0 10px 0 rgba(85, 64, 26, .14),
+    0 0 0 1px color-mix(in srgb, var(--tc) 55%, transparent),
+    0 36px 52px -26px rgba(33, 31, 25, .75);
+}
+.tier-card.on {
+  animation: tier-glow 2s ease-in-out infinite;
+}
+@keyframes tier-glow {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 1.5px var(--tc),
+      0 4px 0 color-mix(in srgb, var(--tc) 45%, rgba(85, 64, 26, .5)),
+      0 0 0 0 color-mix(in srgb, var(--tc) 42%, transparent),
+      0 28px 44px -24px rgba(33, 31, 25, .75);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1.5px var(--tc),
+      0 4px 0 color-mix(in srgb, var(--tc) 45%, rgba(85, 64, 26, .5)),
+      0 0 26px 3px color-mix(in srgb, var(--tc) 38%, transparent),
+      0 28px 44px -24px rgba(33, 31, 25, .75);
+  }
+}
+.tier-card.on .tier-mark {
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--tc) 80%, transparent);
+}
+/* 定档开关：选中侧稻粒点发光脉冲 */
+.mode-switch button { transition: background-color .18s ease, color .18s ease, box-shadow var(--dur-fast), transform var(--dur-fast); }
+.mode-switch button.on { box-shadow: 0 10px 20px -12px rgba(61, 81, 56, .9); }
+.sw-dot { transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast), background var(--dur-fast); }
+.mode-switch button.on .sw-dot {
+  background: #e8c476;
+  box-shadow: 0 0 9px rgba(232, 196, 118, .95);
+  animation: sw-grain 1.7s ease-in-out infinite;
+}
+@keyframes sw-grain {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.55); }
+}
+/* 出题按钮：金光扫过 */
+.go-btn.el-button:hover:not(.is-disabled) {
+  box-shadow: 0 16px 30px -14px rgba(143, 106, 44, .85), 0 0 18px rgba(208, 165, 95, .4);
+}
+/* 答题选项：田埂牌 3D 侧翻浮起，选中镀金 */
+.q-opts { perspective: 1000px; }
+.q-opt {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 9px, rgba(91, 115, 83, .06) 9px 10px),
+    rgba(253, 250, 241, .72);
+  box-shadow: 0 3px 0 rgba(85, 64, 26, .12);
+}
+.q-opt:hover {
+  transform: perspective(800px) rotateY(-3.5deg) translateX(6px);
+  border-color: var(--gold);
+  box-shadow: 0 16px 28px -18px rgba(143, 106, 44, .8);
+}
+.q-opts :deep(.el-radio.is-checked) {
+  border-color: var(--gold);
+  background:
+    repeating-linear-gradient(180deg, transparent 0 9px, rgba(208, 165, 95, .13) 9px 10px),
+    linear-gradient(165deg, rgba(250, 238, 205, .95), rgba(238, 220, 175, .75));
+  box-shadow: inset 3px 0 0 var(--cinnabar), 0 14px 26px -16px rgba(143, 106, 44, .85);
+}
+/* 结果：分数印浮起，逐题历条 hover 抬起，对错印章感 */
+.score-ring { transform-style: preserve-3d; }
+.r-item { transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast), background var(--dur-fast); }
+.r-item:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(90deg, rgba(250, 238, 205, .75), transparent 65%);
+  box-shadow: 0 16px 28px -22px rgba(33, 31, 25, .8);
+}
+.r-item:hover .r-mark { transform: rotate(2deg) scale(1.18); }
+.r-mark { transition: transform var(--dur-fast) var(--ease-out); }
+.next-chip:hover { transform: translateY(-2px); box-shadow: 0 14px 24px -14px rgba(143, 106, 44, .85); }
+
+@media (max-width: 900px) {
+  .tier-card:nth-child(2), .tier-card:nth-child(3) { margin-bottom: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tier-card.on, .mode-switch button.on .sw-dot { animation: none; }
+  .q-opt:hover, .r-item:hover, .next-chip:hover { transform: none; }
+  .r-item, .r-mark, .mode-switch button, .sw-dot { transition: none; }
+}
+
 </style>

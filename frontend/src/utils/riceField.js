@@ -27,11 +27,11 @@ const makeSkyTexture = () => {
   c.height = 256
   const g = c.getContext('2d')
   const grad = g.createLinearGradient(0, 0, 0, 256)
-  grad.addColorStop(0, '#b9c6bd')
-  grad.addColorStop(0.34, '#d9cba6')
-  grad.addColorStop(0.62, '#f0d9a8')
-  grad.addColorStop(0.8, '#f6e7c2')
-  grad.addColorStop(1, '#faf0da')
+  grad.addColorStop(0, '#87aeb4')
+  grad.addColorStop(0.3, '#d9c49c')
+  grad.addColorStop(0.55, '#f6d49c')
+  grad.addColorStop(0.78, '#f9c795')
+  grad.addColorStop(1, '#fbe0b4')
   g.fillStyle = grad
   g.fillRect(0, 0, 512, 256)
   /* 几朵扁平的淡云，给高空一点空气感 */
@@ -55,18 +55,18 @@ const makeGroundTexture = () => {
   const c = document.createElement('canvas')
   c.width = c.height = 512
   const g = c.getContext('2d')
-  g.fillStyle = '#8f7f4e'
+  g.fillStyle = '#a8893f'
   g.fillRect(0, 0, 512, 512)
   for (let i = 0; i < 26000; i++) {
     const v = 30 + Math.random() * 40
-    g.fillStyle = `rgba(${v + 22}, ${v * 0.88}, ${v * 0.5}, ${0.04 + Math.random() * 0.07})`
+    g.fillStyle = `rgba(${v + 90}, ${v + 52}, ${v * 0.55}, ${0.05 + Math.random() * 0.08})`
     g.fillRect(Math.random() * 512, Math.random() * 512, 1.1, 1.1)
   }
   /* 稻草茬：几笔短横线，破掉纯泥地的单调 */
   for (let i = 0; i < 90; i++) {
     const x = Math.random() * 512
     const y = Math.random() * 512
-    g.strokeStyle = `rgba(120, 104, 66, ${0.12 + Math.random() * 0.14})`
+    g.strokeStyle = `rgba(226, 186, 96, ${0.14 + Math.random() * 0.16})`
     g.lineWidth = 1
     g.beginPath()
     g.moveTo(x, y)
@@ -86,12 +86,12 @@ const makeBladeTexture = () => {
   c.height = 512
   const g = c.getContext('2d')
   const grad = g.createLinearGradient(0, 0, 0, 512)
-  grad.addColorStop(0, '#2f4a2a')
-  grad.addColorStop(0.3, '#4a6b3a')
-  grad.addColorStop(0.55, '#7d8a44')
-  grad.addColorStop(0.72, '#b08a3a')
-  grad.addColorStop(0.88, '#d9a94a')
-  grad.addColorStop(1, '#e8b95c')
+  grad.addColorStop(0, '#f4cd72')
+  grad.addColorStop(0.22, '#e3ac4c')
+  grad.addColorStop(0.45, '#c2a04a')
+  grad.addColorStop(0.7, '#8a9448')
+  grad.addColorStop(0.88, '#5d7a3e')
+  grad.addColorStop(1, '#46653a')
   g.fillStyle = grad
   g.fillRect(0, 0, 128, 512)
   /* 叶脉：中脉亮线 + 两侧浅纹 */
@@ -111,10 +111,10 @@ const makeBladeTexture = () => {
     g.stroke()
   }
   /* 稻穗颗粒：顶部密集的米粒形，越靠穗尖越收窄 */
-  for (let i = 0; i < 130; i++) {
-    const t = 0.62 + Math.random() * 0.38
+  for (let i = 0; i < 190; i++) {
+    const t = Math.random() * 0.4
     const y = t * 512
-    const x = 64 + (Math.random() - 0.5) * 34 * (1 - (t - 0.62) * 0.5)
+    const x = 64 + (Math.random() - 0.5) * 36 * (0.45 + t * 1.2)
     const ry = 2.2 + Math.random() * 2.6
     g.fillStyle = `rgba(238, 196, 110, ${0.4 + Math.random() * 0.5})`
     g.beginPath()
@@ -183,29 +183,20 @@ const ridgeShape = (width, baseY, amp, seed) => {
   return shape
 }
 
-export function createRiceField({ rows = 22, cols = 40, spread = 1.5, zStart = -27, zStep = 2.1, ambient = false } = {}) {
+export function createRiceField({ rows = 34, cols = 64, spread = 0.95, zStart = -30, zStep = 1.35, ambient = false } = {}) {
   let birdTex = null
   let sparkTex = null
   const scene = new THREE.Scene()
-  scene.fog = new THREE.Fog(0xe0d0a8, 34, 110)
+  scene.fog = new THREE.Fog(0xf2d2a0, 30, 105)
 
-  scene.add(new THREE.HemisphereLight(0xfff6e4, 0x6b5a3e, 0.9))
-  const sun = new THREE.DirectionalLight(0xffc98a, 2.6)
+  scene.add(new THREE.HemisphereLight(0xfff0d4, 0x8a6a34, 0.75))
+  const sun = new THREE.DirectionalLight(0xffbe78, 2.1)
   sun.position.set(26, 36, 18)
-  sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.camera.near = 4
-  sun.shadow.camera.far = 150
-  sun.shadow.camera.left = -40
-  sun.shadow.camera.right = 40
-  sun.shadow.camera.top = 40
-  sun.shadow.camera.bottom = -40
-  sun.shadow.bias = -0.0004
-  sun.shadow.normalBias = 0.02
+  sun.castShadow = false
   scene.add(sun)
-  scene.add(new THREE.AmbientLight(0xffe9c8, 0.32))
+  scene.add(new THREE.AmbientLight(0xffe2b8, 0.25))
   /* 补光：自相机侧打来，把背阴面提亮，阴影不至于死黑 */
-  const fill = new THREE.DirectionalLight(0xfff2dc, 0.55)
+  const fill = new THREE.DirectionalLight(0xfff2dc, 0.4)
   fill.position.set(-18, 10, 24)
   scene.add(fill)
 
@@ -219,30 +210,29 @@ export function createRiceField({ rows = 22, cols = 40, spread = 1.5, zStart = -
 
   const coreTex = makeDot([[0, 'rgba(255,244,214,1)'], [0.35, 'rgba(255,226,168,.85)'], [1, 'rgba(255,214,150,0)']])
   const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: coreTex, fog: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }))
-  core.position.set(10, 7.6, -78)
-  core.scale.set(9, 9, 1)
+  core.position.set(15, 9.5, -78)
+  core.scale.set(5, 5, 1)
   scene.add(core)
-  const glowTex = makeDot([[0, 'rgba(224,178,108,.95)'], [0.5, 'rgba(224,178,108,.38)'], [1, 'rgba(224,178,108,0)']])
+  const glowTex = makeDot([[0, 'rgba(240,186,110,.75)'], [0.5, 'rgba(240,186,110,.28)'], [1, 'rgba(240,186,110,0)']])
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, fog: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }))
-  glow.position.set(10, 7.6, -78)
-  glow.scale.set(56, 56, 1)
+  glow.position.set(15, 9.5, -78)
+  glow.scale.set(27, 27, 1)
   scene.add(glow)
 
-  const far = new THREE.Mesh(new THREE.ShapeGeometry(ridgeShape(160, 1.3, 6, 2.1)), new THREE.MeshBasicMaterial({ color: 0xa89a80, transparent: true, opacity: 0.5, depthWrite: false }))
+  const far = new THREE.Mesh(new THREE.ShapeGeometry(ridgeShape(160, 1.3, 6, 2.1)), new THREE.MeshBasicMaterial({ color: 0x7d9a9c, transparent: true, opacity: 0.55, depthWrite: false }))
   far.position.set(0, 0, -56)
   scene.add(far)
-  const near = new THREE.Mesh(new THREE.ShapeGeometry(ridgeShape(146, 0.5, 4.8, 8.7)), new THREE.MeshBasicMaterial({ color: 0x76705a, transparent: true, opacity: 0.46, depthWrite: false }))
+  const near = new THREE.Mesh(new THREE.ShapeGeometry(ridgeShape(146, 0.5, 4.8, 8.7)), new THREE.MeshBasicMaterial({ color: 0x4f7268, transparent: true, opacity: 0.6, depthWrite: false }))
   near.position.set(0, 0, -42)
   scene.add(near)
 
   const groundTex = makeGroundTexture()
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(240, 150),
-    new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1, metalness: 0 })
+    new THREE.MeshBasicMaterial({ map: groundTex })
   )
   ground.rotation.x = -Math.PI / 2
   ground.position.set(0, -0.02, -18)
-  ground.receiveShadow = true
   scene.add(ground)
 
   const shadowTex = makeGroundShadow()
@@ -269,36 +259,34 @@ export function createRiceField({ rows = 22, cols = 40, spread = 1.5, zStart = -
 
   const bladeData = []
   tufts.forEach((d) => {
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 5; k++) {
       bladeData.push({
         x: d.x, z: d.z, sc: d.sc * (0.9 + rnd(0, 0.25)),
-        yaw: d.yaw0 + k * 2.094 + rnd(-0.2, 0.2),
-        pitch: 0.1 + (k % 2) * 0.1 + rnd(-0.05, 0.08),
+        yaw: d.yaw0 + k * 1.257 + rnd(-0.25, 0.25),
+        pitch: 0.14 + (k % 3) * 0.09 + rnd(-0.04, 0.07),
         ph: d.ph
       })
     }
   })
 
-  const bladeGeo = new THREE.PlaneGeometry(0.12, 1.75, 1, 7)
-  bladeGeo.translate(0, 0.875, 0)
+  const bladeGeo = new THREE.PlaneGeometry(0.17, 1.95, 1, 7)
+  bladeGeo.translate(0, 0.975, 0)
   const bp = bladeGeo.attributes.position
   for (let i = 0; i < bp.count; i++) {
     const y = bp.getY(i)
-    const k = Math.max(0, Math.min(1, y / 1.75))
-    bp.setX(i, bp.getX(i) * (1 - k * 0.6))
-    bp.setZ(i, Math.pow(k, 2) * 0.3 + Math.pow(k, 3) * 0.24 + Math.sin(k * Math.PI) * 0.05)
+    const k = Math.max(0, Math.min(1, y / 1.95))
+    bp.setX(i, bp.getX(i) * (1 - k * 0.72))
+    bp.setZ(i, Math.pow(k, 2) * 0.42 + Math.pow(k, 3) * 0.5 + Math.sin(k * Math.PI) * 0.04)
   }
   bladeGeo.computeVertexNormals()
 
   const bladeTex = makeBladeTexture()
   const blades = new THREE.InstancedMesh(
     bladeGeo,
-    new THREE.MeshStandardMaterial({ map: bladeTex, side: THREE.DoubleSide, roughness: 0.7, metalness: 0 }),
+    new THREE.MeshStandardMaterial({ map: bladeTex, side: THREE.DoubleSide, roughness: 0.85, metalness: 0 }),
     bladeData.length
   )
   blades.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-  blades.castShadow = true
-  blades.receiveShadow = true
   /* 每片叶单独调色：亮度与暖色微差，避免一整片同色 */
   for (let i = 0; i < bladeData.length; i++) {
     const bright = 0.82 + rnd(0, 0.32)
@@ -320,7 +308,7 @@ export function createRiceField({ rows = 22, cols = 40, spread = 1.5, zStart = -
     seed[i] = rnd(0, Math.PI * 2)
   }
   pgeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  const points = new THREE.Points(pgeo, new THREE.PointsMaterial({ color: 0x211f19, size: 0.4, map: inkTex, transparent: true, opacity: 0.4, depthWrite: false }))
+  const points = new THREE.Points(pgeo, new THREE.PointsMaterial({ color: 0xffd98a, size: 0.3, map: inkTex, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }))
   points.userData = { seed }
   scene.add(points)
 
@@ -372,8 +360,9 @@ export function createRiceField({ rows = 22, cols = 40, spread = 1.5, zStart = -
   const update = (t) => {
     for (let i = 0; i < bladeData.length; i++) {
       const d = bladeData[i]
-      const wave = Math.sin(t * 1.3 + d.x * 0.9 + d.ph)
-      e.set(d.pitch + wave * 0.2, d.yaw, 0)
+      const wave = Math.sin(t * 1.7 - d.x * 0.32 - d.z * 0.55 + d.ph * 0.25)
+      const gust = 0.65 + 0.35 * Math.sin(t * 0.45 - d.x * 0.07 - d.z * 0.12)
+      e.set(d.pitch + wave * 0.15 * gust, d.yaw, wave * 0.04 * gust)
       q.setFromEuler(e)
       s.setScalar(d.sc)
       p.set(d.x, 0.08, d.z)

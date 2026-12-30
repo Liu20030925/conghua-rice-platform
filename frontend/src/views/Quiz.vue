@@ -1,5 +1,5 @@
 <template>
-  <div class="page-container quiz-page paper-page" v-fit>
+  <div class="page-container quiz-page paper-page">
     <!-- 卷轴轴杆：试田试炼场的卷面两端（纯装饰） -->
     <span class="scroll-rod rod-l" aria-hidden="true"></span>
     <span class="scroll-rod rod-r" aria-hidden="true"></span>
@@ -129,8 +129,16 @@ onBeforeUnmount(clearPickTimer)
 </script>
 
 <style scoped>
-.quiz-page { --field-accent: var(--green-deep); position: relative; }
+.quiz-page {
+  --field-accent: var(--green-deep); position: relative;
+  width: 100%; max-width: none;
+  min-height: calc(100dvh - var(--nav-h, 56px) - 14px);
+  padding-inline: 20px;
+}
 .paper-page { padding-bottom: 14px; }
+/* 内容填满一屏：面板吃掉剩余高度均匀分布，不再顶部挤团底部大空 */
+.quiz-page > .quiz-start,
+.quiz-page > .quiz-workspace { flex: 1; min-height: 0; }
 
 /* 试田试炼场：整页是一幅展开的卷轴——两侧轴杆 + 稻金轴头 */
 .scroll-rod {
@@ -147,9 +155,9 @@ onBeforeUnmount(clearPickTimer)
 }
 .scroll-rod::before { top: -6px; }
 .scroll-rod::after { bottom: -6px; }
-.rod-l { left: -16px; }
-.rod-r { right: -16px; }
-@media (max-width: 1240px) { .scroll-rod { display: none; } }
+.rod-l { left: 2px; }
+.rod-r { right: 2px; }
+@media (max-width: 1240px) { .scroll-rod { display: none; } .quiz-page { padding-inline: 0; } }
 
 /* 书眉工具位：触控 ≥44px，键盘焦点可见 */
 .quiz-page .paper-tool { min-height: 44px; }

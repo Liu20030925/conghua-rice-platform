@@ -335,4 +335,46 @@ onMounted(async () => {
 .fc-btn:focus-visible{outline:2px solid var(--cinnabar);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.fc-face{transition:none}}
 
+
+/* ===== 归仓 3D：记忆闪卡如仓签翻面，进度金线如稻谷入仓 ===== */
+.fc-stage{perspective:1200px}
+.fc-flip{transform-style:preserve-3d;transition:transform .72s cubic-bezier(.2,.7,.25,1.08)}
+.fc-flip.flipped{transform:rotateY(180deg)}
+.fc-face{backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;
+  box-shadow:0 24px 38px -22px rgba(33,31,25,.65),inset 0 0 0 6px transparent,inset 0 0 0 7px rgba(208,165,95,.55)}
+.fc-face.front{
+  background-image:
+    radial-gradient(circle at 82% 12%,rgba(240,220,176,.34),transparent 42%),
+    radial-gradient(rgba(240,220,176,.16) 1px,transparent 1.7px),
+    linear-gradient(160deg,var(--green-deep),#22331f);
+  background-size:auto,16px 16px,auto;
+  opacity:1;transform:none;pointer-events:auto}
+.fc-face.back{transform:rotateY(180deg);opacity:1;pointer-events:none}
+.fc-flip.flipped .fc-face.front{opacity:1;transform:none;pointer-events:none}
+.fc-flip.flipped .fc-face.back{opacity:1;transform:rotateY(180deg);pointer-events:auto}
+/* 翻面时一道稻金光扫过仓签 */
+.fc-face::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(105deg,transparent 32%,rgba(240,220,176,.4) 50%,transparent 68%);
+  transform:translateX(-130%)}
+.fc-flip.flipped .fc-face.back::after{animation:bin-shine .85s var(--ease-out) .18s both}
+@keyframes bin-shine{to{transform:translateX(130%)}}
+.fc-tag{box-shadow:0 0 0 1px rgba(240,220,176,.35),0 6px 14px -8px rgba(0,0,0,.7)}
+.fc-question{text-shadow:0 2px 10px rgba(0,0,0,.4)}
+/* 进度：金色稻流沿仓槽流动 */
+.fc-progress{position:relative;padding-bottom:10px}
+.fc-progress::after{content:"";position:absolute;left:8%;right:8%;bottom:0;height:3px;border-radius:2px;
+  background:repeating-linear-gradient(90deg,#d0a55f 0 10px,#f0dcb0 10px 16px,var(--green-deep) 16px 22px);
+  background-size:44px 100%;animation:grain-in 1.6s linear infinite;box-shadow:0 1px 5px rgba(208,165,95,.55)}
+@keyframes grain-in{to{background-position:44px 0}}
+.fc-btn{transition:transform .22s var(--ease-out),box-shadow .22s}
+.fc-btn:hover{transform:translateY(-2px);box-shadow:0 14px 22px -14px rgba(33,31,25,.65)}
+.fc-btn:active{transform:translateY(0)}
+@media (prefers-reduced-motion:reduce){
+  .fc-flip{transition:none}
+  .fc-face::after{display:none}
+  .fc-progress::after{animation:none}
+  .fc-btn{transition:none}
+  .fc-btn:hover{transform:none}
+}
+
 </style>

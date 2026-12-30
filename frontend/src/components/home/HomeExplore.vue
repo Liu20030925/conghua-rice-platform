@@ -26,14 +26,14 @@
         <div class="explore-sticky">
           <h2 id="explore-title" class="font-callig" v-gather="{ dir: 'right', fx: 'zoom' }">往田里，<br>再走一步。</h2>
           <p v-gather="{ dir: 'right', fx: 'fly', delay: 100 }">选一个你最好奇的入口。</p>
-          <figure class="explore-preview shape-torn sh-tilt-a" v-gather="{ dir: 'up', fx: 'flip', delay: 180 }">
+          <figure class="explore-preview shape-torn sh-tilt-a" v-tilt="{ max: 6, base: -0.9, lift: 6 }" v-gather="{ dir: 'up', fx: 'flip', delay: 180 }">
             <transition name="preview" mode="out-in">
               <img :key="exploreItems[activeExplore].image" :src="exploreItems[activeExplore].image"
                 :alt="exploreItems[activeExplore].alt" loading="lazy" decoding="async">
             </transition>
             <!-- 换版时一道纸光横扫过去：图换了，眼睛知道它换了 -->
             <span :key="`wipe-${activeExplore}`" class="preview-wipe" aria-hidden="true"></span>
-            <figcaption class="mono">{{ exploreItems[activeExplore].caption }}</figcaption>
+            <figcaption class="mono" data-depth style="--depth:30px">{{ exploreItems[activeExplore].caption }}</figcaption>
           </figure>
           <div class="explore-meta" v-gather="{ dir: 'right', fx: 'fly', delay: 120 }">
             <span class="mono">PLATE {{ String(activeExplore + 1).padStart(2, '0') }} / 06</span>
@@ -90,7 +90,7 @@ const exploreItems = [
   {
     to: '/map', en: 'ORIGIN ATLAS', title: '产地地图',
     description: '沿着流溪河，找到香米生长的村落与田块。',
-    image: '/images/aerial-river.webp', alt: '河流穿过稻田的航拍画面', caption: '流溪河两岸 / 稻区观察'
+    image: '/images/river-valley.webp', alt: '流溪河谷与两岸稻田的航拍画面', caption: '流溪河两岸 / 稻区观察'
   },
   {
     to: '/graph', en: 'KNOWLEDGE CONSTELLATION', title: '知识星图',
@@ -185,7 +185,8 @@ const goExplore = (to) => router.push(to)
   background: rgba(33, 31, 25, .04);
   box-shadow: var(--shadow-soft);
 }
-.explore-preview img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; filter: grayscale(.4) sepia(.12) saturate(.8); }
+.explore-preview img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; filter: grayscale(.05) sepia(.04) saturate(1.04) brightness(1.01); background: linear-gradient(135deg, #efe3c2, #e2d3ac); transition: transform .8s var(--ease-out), filter .8s; }
+.explore-preview:hover img { transform: scale(1.03); filter: grayscale(0) saturate(1.1) brightness(1.02); }
 .explore-preview figcaption { position: absolute; left: 18px; bottom: 18px; padding: 4px 8px; background: rgba(23, 22, 16, .82); color: var(--paper-warm); font-size: 9px; letter-spacing: .12em; }
 .preview-enter-active { transition: opacity .34s var(--ease-out), transform .34s var(--ease-out); }
 .preview-leave-active { transition: opacity .16s ease; }
@@ -231,7 +232,7 @@ const goExplore = (to) => router.push(to)
 .explore-frame img {
   width: 100%; height: 100%;
   object-fit: cover;
-  filter: grayscale(.55) contrast(.92) brightness(1.04);
+  filter: grayscale(.08) sepia(.04) contrast(1.01) brightness(1.0) saturate(1.03);
   transition: filter var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
 }
 .explore-frame span {
@@ -306,7 +307,8 @@ const goExplore = (to) => router.push(to)
   padding: 10px 10px;
   border-top: 0;
   color: var(--ink);
-  transition: padding-left var(--dur-base) var(--ease-out), background var(--dur-base);
+  transform-origin: left center;
+  transition: padding-left var(--dur-base) var(--ease-out), background var(--dur-base), transform .45s var(--ease-out), box-shadow .45s var(--ease-out);
 }
 .explore-row + .explore-row { border-top: 1px solid var(--line-strong); }
 .explore-row:last-child { border-bottom: 1px solid var(--line-strong); }
@@ -316,7 +318,11 @@ const goExplore = (to) => router.push(to)
   transform: scaleY(0); transform-origin: top;
   transition: transform var(--dur-base) var(--ease-out);
 }
-.explore-row:hover { padding-left: 24px; background: rgba(33, 31, 25, .045); }
+.explore-row:hover {
+  padding-left: 24px; background: rgba(33, 31, 25, .045);
+  transform: perspective(900px) rotateY(-2.4deg) translateZ(10px);
+  box-shadow: -14px 18px 30px -22px rgba(33, 31, 25, .5);
+}
 .explore-row:hover::before { transform: scaleY(1); }
 .explore-number { color: var(--muted); font-size: 12px; transition: color var(--dur-fast); }
 .explore-row:hover .explore-number { color: var(--cinnabar); }
@@ -375,4 +381,31 @@ const goExplore = (to) => router.push(to)
   .explore-index { border-left: 0; padding-left: 0; }
   .explore-preview img { max-height: none; }
 }
+
+/* ===== 3D 增强：小径侧翻加深 / 图墙浮起 / 预览金泽 ===== */
+.explore-row:hover {
+  transform: perspective(900px) rotateY(-3.6deg) translateZ(16px) translateY(-2px);
+  box-shadow: -18px 24px 38px -22px rgba(74,54,18,.55), inset 0 1px 0 rgba(255,250,235,.7);
+  background: linear-gradient(90deg, rgba(208,165,95,.13), rgba(33,31,25,.03) 55%);
+}
+.explore-row::before { background: linear-gradient(180deg, var(--cinnabar), #d0a55f); width: 4px; }
+.explore-row:hover .explore-number { text-shadow: 0 0 12px rgba(166,51,31,.5); }
+.explore-frame { transition: transform .4s var(--ease-out), box-shadow .4s, border-color .3s; }
+.explore-frame:hover { transform: perspective(700px) rotateX(5deg) translateY(-5px); box-shadow: 0 16px 24px -14px rgba(74,54,18,.55); }
+.explore-frame.on { box-shadow: 0 14px 26px -12px rgba(166,51,31,.5), 0 0 0 1px rgba(208,165,95,.5); }
+.explore-preview { overflow: hidden; }
+.explore-preview::after {
+  content: ""; position: absolute; top: -20%; bottom: -20%; left: -45%; width: 34%;
+  background: linear-gradient(100deg, transparent, rgba(255,236,190,.38), transparent);
+  transform: skewX(-16deg); pointer-events: none; z-index: 3;
+  transition: left 1s var(--ease-out);
+}
+.explore-preview:hover::after { left: 118%; }
+.explore-routes li { transition: padding-left .35s var(--ease-out), transform .35s var(--ease-out); }
+.explore-routes li:hover { transform: perspective(700px) rotateY(-2.5deg) translateZ(6px); }
+@media (prefers-reduced-motion: reduce) {
+  .explore-row:hover, .explore-frame:hover, .explore-routes li:hover { transform: none; }
+  .explore-preview::after { display: none; }
+}
+
 </style>

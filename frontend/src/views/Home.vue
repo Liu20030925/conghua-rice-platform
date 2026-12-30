@@ -473,7 +473,40 @@ onUnmounted(() => {
   100% { transform: translate3d(1.8%, -1.4%, 0) scale(1.07); opacity: .88; }
 }
 
+/* 滚动深度：大卷号与竖排题字随章节进出视口错层漂移（纯 CSS scroll-driven，
+   不支持的浏览器保持静态）。只动装饰层，不动正文，阅读不晃。 */
+@supports (animation-timeline: view()) {
+  :deep(.chapter-index) {
+    animation: index-drift linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+  :deep(.chapter-vert) {
+    animation: vert-drift linear both;
+    animation-timeline: view();
+    animation-range: entry 0% exit 100%;
+  }
+  .closing h2 {
+    animation: closing-push linear both;
+    animation-timeline: view();
+    animation-range: entry 10% entry 90%;
+  }
+}
+@keyframes index-drift {
+  from { transform: translateY(34px); }
+  to { transform: translateY(-34px); }
+}
+@keyframes vert-drift {
+  from { transform: translateY(-22px); }
+  to { transform: translateY(22px); }
+}
+@keyframes closing-push {
+  from { transform: perspective(900px) rotateX(9deg) translateY(36px); opacity: .35; }
+  to { transform: perspective(900px) rotateX(0deg) translateY(0); opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  :deep(.chapter-index), :deep(.chapter-vert), .closing h2 { animation: none; }
   .ticker-track { animation: none; transform: none; flex-wrap: wrap; width: 100%; }
   .ticker-segment { white-space: normal; }
   .ticker-segment:nth-child(2) { display: none; }
@@ -509,5 +542,79 @@ onUnmounted(() => {
   .ink-scroll { --page-pad: 20px; --section-space: 64px; }
   .ticker-segment { font-size: 10px; }
   .closing-actions { flex-direction: column; gap: 16px; }
+}
+
+/* ===== 3D 增强：滚动景深加大 / 卷尾印呼吸 / 轨道光晕 / 跑马灯稻粒 ===== */
+@keyframes index-drift { from { transform: translateY(46px); } to { transform: translateY(-46px); } }
+@keyframes vert-drift { from { transform: translateY(-30px); } to { transform: translateY(30px); } }
+.closing-seal { animation: closing-seal-breathe 4.8s ease-in-out infinite; }
+@keyframes closing-seal-breathe {
+  0%,100% { box-shadow: 0 0 0 0 rgba(166,51,31,0); }
+  50% { box-shadow: 0 14px 30px -12px rgba(166,51,31,.55); }
+}
+.closing-mark { animation: closing-mark-float 5s ease-in-out infinite; display: inline-block; }
+@keyframes closing-mark-float { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-8px) rotate(24deg); } }
+.closing-actions a { transition: gap var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast), transform .35s var(--ease-out); }
+.closing-actions a:hover { transform: translateY(-3px); }
+.chapter-rail nav a.active b { text-shadow: 0 0 12px rgba(166,51,31,.55); }
+.ticker-segment i { animation: ticker-grain 2.8s ease-in-out infinite; }
+@keyframes ticker-grain { 0%,100% { opacity: .55; transform: rotate(-4deg) scale(1); } 50% { opacity: 1; transform: rotate(38deg) scale(1.35); } }
+:deep(.spine-seal) { transition: box-shadow .4s, transform .4s var(--ease-out); }
+:deep(.chapter-head:hover .spine-seal) { transform: rotate(-3deg) translateY(-2px); box-shadow: 0 10px 20px -10px rgba(166,51,31,.55); }
+@media (prefers-reduced-motion: reduce) {
+  .closing-seal, .closing-mark, .ticker-segment i { animation: none; }
+  .closing-actions a:hover { transform: none; }
+}
+
+
+/* ===== 序号修正：去掉穿字的顶边长线+朱砂段，短金线挂在序号下方随字走 ===== */
+:deep(.chapter-head) { border-top: 0; padding-top: 0; }
+:deep(.chapter-head::before) { content: none; }
+:deep(.chapter-index) {
+  position: relative;
+  padding-bottom: 18px;
+}
+:deep(.chapter-index::after) {
+  content: "";
+  position: absolute; left: 2px; bottom: 0;
+  width: 54px; height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg, #d0a55f, rgba(208, 165, 95, .25));
+}
+:deep(.chapter-label) { margin-top: 14px; }
+:deep(.chapter-vert) { top: 6px; }
+@keyframes index-drift {
+  from { transform: translateY(10px); }
+  to { transform: translateY(-10px); }
+}
+@keyframes vert-drift {
+  from { transform: translateY(-8px); }
+  to { transform: translateY(8px); }
+}
+@media (max-width: 1100px) {
+  :deep(.chapter-index) { padding-bottom: 12px; }
+}
+
+/* 首页各卷入口链接按钮化（只在首页作用域） */
+:deep(.ink-link) {
+  display: inline-flex; align-items: center; gap: 10px;
+  min-height: 48px; padding: 0 22px;
+  border: 1.5px solid rgba(120, 92, 40, .6); border-radius: 999px;
+  background: linear-gradient(180deg, #fffdf6, #f3ead3);
+  color: #211f19 !important;
+  font-weight: 700; letter-spacing: .06em;
+  box-shadow: 0 4px 0 rgba(120, 92, 40, .38), 0 14px 22px -14px rgba(88, 64, 20, .55);
+  transition: transform .22s var(--ease-out), box-shadow .22s, border-color .22s;
+}
+:deep(.ink-link)::after { display: none; }
+:deep(.ink-link:hover) {
+  transform: translateY(-3px);
+  border-color: var(--gold-ink);
+  box-shadow: 0 7px 0 rgba(120, 92, 40, .42), 0 20px 28px -14px rgba(88, 64, 20, .6);
+}
+:deep(.ink-link:active) { transform: translateY(1px); box-shadow: 0 1px 0 rgba(120, 92, 40, .4); }
+:deep(.ink-link:focus-visible) { outline: 3px solid var(--cinnabar); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  :deep(.ink-link) { transition: none; }
+  :deep(.ink-link:hover), :deep(.ink-link:active) { transform: none; }
 }
 </style>

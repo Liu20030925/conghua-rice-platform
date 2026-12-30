@@ -68,12 +68,12 @@
           </div>
 
           <template v-else-if="list.length">
-            <router-link :to="articleLink(leadArticle)" class="lead-story ink-card" v-gather="{ dir: 'up', fx: 'zoom' }">
+            <router-link :to="articleLink(leadArticle)" class="lead-story ink-card" v-tilt="{ max: 4, lift: 5 }" v-gather="{ dir: 'up', fx: 'zoom' }">
               <figure class="shape-fan">
                 <img :src="resolveCover(leadArticle)" :alt="leadArticle.title" loading="lazy" decoding="async">
                 <figcaption class="mono">本期首篇 / EDITORS' PICK</figcaption>
               </figure>
-              <div class="lead-story-copy">
+              <div class="lead-story-copy" data-depth style="--depth:26px">
                 <span class="story-category mono">{{ leadArticle.categoryName || '风土档案' }}</span>
                 <h3 class="font-callig">{{ leadArticle.title }}</h3>
                 <p>{{ leadArticle.summary }}</p>
@@ -140,12 +140,12 @@ const editorPicks = [
   {
     title: '流溪河的水，怎样走进一块稻田？',
     summary: '顺着水系与地势，看懂从化稻作区的灌溉智慧。',
-    categoryName: '产地风土', coverImage: '/images/river-valley.webp', viewCount: 936
+    categoryName: '产地风土', coverImage: '/images/banner-terrace.jpg', viewCount: 936
   },
   {
     title: '稻花并不香，为什么依然值得等待？',
     summary: '短暂的扬花期，决定了稻谷能否顺利灌浆成熟。',
-    categoryName: '农事四季', coverImage: '/images/rice-flower.webp', viewCount: 754
+    categoryName: '农事四季', coverImage: '/images/late-season-ears.jpg', viewCount: 754
   },
   {
     title: '新米到家，怎样存住这一季的风味？',
@@ -173,7 +173,7 @@ const restArticles = computed(() => list.value.slice(1))
 
 const resolveCover = (article) => {
   const cover = article.coverImage
-  if (!cover) return '/images/variety-simiao.webp'
+  if (!cover) return '/images/rice-package-label.webp'
   if (cover.startsWith('/') || cover.startsWith('http')) return cover
   return `/images/${cover.replace(/\.jpg$/, '')}.jpg`
 }
@@ -394,8 +394,8 @@ onMounted(async () => {
   overflow: hidden;
 }
 .lead-story figure { position: relative; margin: 0; overflow: hidden; }
-.lead-story img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(.38) sepia(.1) saturate(.82); transition: transform 6s var(--ease-out), filter 6s; }
-.lead-story:hover img { transform: scale(1.04); filter: grayscale(.2) saturate(1); }
+.lead-story img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(.05) sepia(.04) saturate(1.04) brightness(1.01); background: linear-gradient(135deg, #efe3c2, #e2d3ac); transition: transform 6s var(--ease-out), filter .8s; }
+.lead-story:hover img { transform: scale(1.04); filter: grayscale(0) saturate(1.1) brightness(1.02); }
 .lead-story figcaption {
   position: absolute; left: 16px; top: 16px; z-index: 2;
   padding: 5px 10px;
@@ -427,7 +427,8 @@ onMounted(async () => {
   min-height: 64px; padding: 9px 10px;
   border-bottom: 1px solid var(--line);
   color: var(--ink);
-  transition: padding-left var(--dur-base) var(--ease-out), background var(--dur-base);
+  transform-origin: left center;
+  transition: padding-left var(--dur-base) var(--ease-out), background var(--dur-base), transform .45s var(--ease-out), box-shadow .45s var(--ease-out);
 }
 .story-row::before {
   content: ""; position: absolute; left: 0; top: 0; bottom: 0;
@@ -435,7 +436,11 @@ onMounted(async () => {
   transform: scaleY(0); transform-origin: top;
   transition: transform var(--dur-base) var(--ease-out);
 }
-.story-row:hover { padding-left: 22px; background: rgba(33, 31, 25, .03); }
+.story-row:hover {
+  padding-left: 22px; background: rgba(33, 31, 25, .03);
+  transform: perspective(900px) rotateY(-2deg) translateZ(8px);
+  box-shadow: -12px 16px 28px -22px rgba(0, 0, 0, .65);
+}
 .story-row:hover::before { transform: scaleY(1); }
 .story-index { color: var(--paper-muted); font-size: 12px; }
 .story-row .story-category { color: var(--gold-ink); }
@@ -496,4 +501,31 @@ onMounted(async () => {
   .lead-story { grid-template-columns: 1fr; height: auto; }
   .lead-story figure { aspect-ratio: 16 / 9; }
 }
+
+/* ===== 3D 增强：档案行侧翻加深 / 首篇金泽 / 栏目签浮起 ===== */
+.story-row:hover {
+  transform: perspective(900px) rotateY(-3.2deg) translateZ(14px) translateY(-2px);
+  box-shadow: -16px 22px 34px -22px rgba(0,0,0,.75), inset 0 1px 0 rgba(250,246,234,.14);
+  background: linear-gradient(90deg, rgba(208,165,95,.14), rgba(250,246,234,.03) 55%);
+}
+.story-row::before { background: linear-gradient(180deg, var(--cinnabar), #d0a55f); width: 3px; }
+.story-row:hover .story-index { color: #e8c476; text-shadow: 0 0 12px rgba(208,165,95,.6); }
+.lead-story { position: relative; overflow: hidden; }
+.lead-story::after {
+  content: ""; position: absolute; top: -20%; bottom: -20%; left: -45%; width: 30%;
+  background: linear-gradient(100deg, transparent, rgba(255,236,190,.3), transparent);
+  transform: skewX(-16deg); pointer-events: none; z-index: 3;
+  transition: left 1.1s var(--ease-out);
+}
+.lead-story:hover::after { left: 118%; }
+.archive-chips button { transition: transform .3s var(--ease-out), background .25s, color .25s, box-shadow .3s; }
+.archive-chips button:hover { transform: translateY(-3px); box-shadow: 0 10px 18px -10px rgba(0,0,0,.6); }
+.archive-chips button.on { box-shadow: 0 8px 20px -8px rgba(208,165,95,.65); }
+.archive-tally > span b { text-shadow: 0 0 16px rgba(208,165,95,.45); }
+.stories-heading h2 { text-shadow: 0 18px 36px rgba(0,0,0,.5); }
+@media (prefers-reduced-motion: reduce) {
+  .story-row:hover, .archive-chips button:hover { transform: none; }
+  .lead-story::after { display: none; }
+}
+
 </style>

@@ -1,6 +1,6 @@
 <template>
   <!-- ================= 卷首 ================= -->
-  <section class="hero" aria-labelledby="hero-title">
+  <section ref="heroEl" class="hero" aria-labelledby="hero-title" @pointermove="onHeroMove" @pointerleave="onHeroLeave">
     <!-- 开场动画重播：钉在卷首右上角的印章式按钮，刻度盘反向双旋 + 朱砂弧 -->
     <button class="intro-replay" type="button" @click="$emit('replay')" aria-label="重播开场动画" title="重播开场动画">
       <span class="ir-dial" aria-hidden="true">
@@ -55,13 +55,11 @@
       </div>
 
       <figure class="hero-media hero-enter enter-2">
-        <figure class="media-mount shape-torn">
-          <img src="/images/banner-dawn.webp" alt="晨雾中的从化稻田，金色稻穗顺着山麓铺展" fetchpriority="high" decoding="async">
-          <!-- 开场期间暂停卷首稻田渲染，避免与开场双 WebGL 同跑 -->
+        <figure class="media-mount shape-torn" v-tilt="{ max: 7, base: -0.5, lift: 6 }">
+          <!-- 真实照片 + WebGL 景深 3D：照片只作纹理，DOM 无 img；
+               开场期间暂停渲染 -->
           <HeroField :paused="paused" />
-          <span class="media-wash" aria-hidden="true"></span>
-          <span class="media-ink" aria-hidden="true"></span>
-          <figcaption class="mono">
+          <figcaption class="mono" data-depth style="--depth:34px">
             <span>画心 · 田野封面</span>
             <span>流溪河上游 / 晚造稻田</span>
           </figcaption>
@@ -74,14 +72,32 @@
 </template>
 
 <script setup>
-import { defineAsyncComponent } from 'vue'
-/* Three.js 稻田是卷首视觉层、静态照片垫底：异步加载，把 three/gsap 拆出首页主包 */
+import { defineAsyncComponent, ref } from 'vue'
 const HeroField = defineAsyncComponent(() => import('../HeroField.vue'))
 
 /* paused = 首页开场是否正在播放（Home 的 showIntro）：开场期间暂停卷首稻田渲染，
    避免与开场双 WebGL 同跑。replay 重播开场，enter 展卷入田（滚到档案卷）。 */
 defineProps({ paused: { type: Boolean, default: false } })
 defineEmits(['replay', 'enter'])
+
+/* 卷首多层视差：指针位置写成 --mx/--my（-1..1），题字/文案/画心/印章各按
+   不同深度错层移动，CSS transition 做阻尼。减少动态或触屏时不挂效果。 */
+const heroEl = ref(null)
+const heroParallax = window.matchMedia('(pointer: fine)').matches &&
+  !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const onHeroMove = (e) => {
+  if (!heroParallax || !heroEl.value) return
+  const r = heroEl.value.getBoundingClientRect()
+  const mx = ((e.clientX - r.left) / r.width - 0.5) * 2
+  const my = ((e.clientY - r.top) / r.height - 0.5) * 2
+  heroEl.value.style.setProperty('--mx', mx.toFixed(3))
+  heroEl.value.style.setProperty('--my', my.toFixed(3))
+}
+const onHeroLeave = () => {
+  if (!heroEl.value) return
+  heroEl.value.style.setProperty('--mx', '0')
+  heroEl.value.style.setProperty('--my', '0')
+}
 </script>
 
 <style scoped>
@@ -209,8 +225,8 @@ defineEmits(['replay', 'enter'])
 .hero-scroll {
   position: relative; flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-  gap: clamp(28px, 4vw, 74px);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(24px, 3vw, 52px);
   align-items: center;
   padding: 34px clamp(20px, 2.6vw, 46px);
 }
@@ -238,9 +254,9 @@ defineEmits(['replay', 'enter'])
 
 /* 匾额式书法题字 */
 .hero-title {
-  margin: clamp(30px, 5vh, 62px) 0 0;
+  margin: clamp(24px, 4vh, 48px) 0 0;
   font-weight: 400;
-  font-size: clamp(78px, 11vw, 178px);
+  font-size: clamp(64px, 8.4vw, 138px);
   line-height: .92;
   letter-spacing: .02em;
   color: var(--ink-strong);
@@ -258,10 +274,10 @@ defineEmits(['replay', 'enter'])
   pointer-events: none;
 }
 .title-line { display: block; white-space: nowrap; }
-.line-two { margin-left: clamp(24px, 5vw, 96px); color: var(--ink); }
+.line-two { margin-left: clamp(16px, 3vw, 58px); color: var(--ink); }
 .line-two::after { content: "。"; color: var(--cinnabar); font-size: .55em; }
 
-.hero-intro { margin-top: clamp(26px, 4vh, 50px); max-width: 470px; }
+.hero-intro { margin-top: clamp(22px, 3.4vh, 42px); max-width: 430px; }
 .hero-intro p { margin: 0; color: var(--ink-3); font-family: var(--serif); font-size: 15px; line-height: 2.05; }
 .hero-intro p::first-letter { color: var(--cinnabar-deep); font-family: var(--callig); font-size: 22px; }
 .hero-actions { display: flex; align-items: center; gap: 28px; margin-top: 32px; flex-wrap: wrap; }
@@ -320,6 +336,7 @@ defineEmits(['replay', 'enter'])
 .media-mount {
   position: relative;
   margin: 0;
+  height: clamp(480px, 74vh, 800px);
   padding: 13px 13px 46px;
   background:
     linear-gradient(180deg, rgba(255, 253, 246, .92), rgba(250, 246, 234, .98));
@@ -331,24 +348,7 @@ defineEmits(['replay', 'enter'])
   transform: rotate(-.5deg);
   transition: transform .5s var(--ease-brush), box-shadow .5s;
 }
-.hero-media:hover .media-mount { transform: rotate(0deg) translateY(-3px); box-shadow: 0 34px 60px -32px rgba(33, 31, 25, .65); }
-.media-mount img {
-  width: 100%;
-  aspect-ratio: 4 / 3.05;
-  object-fit: cover;
-  filter: grayscale(.5) sepia(.16) contrast(1.03) brightness(1.05) saturate(.72);
-  display: block;
-}
-/* 纸色与墨色两层薄纱，让照片融进宣纸 */
-.media-wash { position: absolute; inset: 13px 13px 46px; pointer-events: none; background: linear-gradient(180deg, rgba(250, 246, 234, .1), rgba(250, 246, 234, .28) 62%, rgba(33, 31, 25, .18)); mix-blend-mode: multiply; }
-.media-ink {
-  position: absolute; inset: 13px 13px 46px; pointer-events: none;
-  background:
-    radial-gradient(50% 40% at 12% 8%, rgba(33, 31, 25, .28), transparent 62%),
-    radial-gradient(40% 34% at 92% 96%, rgba(33, 31, 25, .24), transparent 66%);
-  mix-blend-mode: multiply;
-  opacity: .7;
-}
+.hero-media:hover .media-mount { box-shadow: 0 34px 60px -32px rgba(33, 31, 25, .65); }
 .media-mount figcaption {
   position: absolute; left: 26px; right: 26px; bottom: 22px;
   display: flex; justify-content: space-between; gap: 12px;
@@ -386,7 +386,23 @@ defineEmits(['replay', 'enter'])
 .enter-3 { animation-delay: 40ms; }
 .enter-4 { animation-delay: 40ms; }
 
+/* 卷首多层视差：用独立的 translate 属性与入场动画/倾斜 transform 叠加，互不覆盖。
+   题字逆指针退、画心顺指针进、印章浮得最靠前，transition 做阻尼。 */
+.hero { --mx: 0; --my: 0; }
+.line-one, .line-two, .hero-intro, .hero-coordinate, .hero-media, .hero-seal {
+  transition: translate .8s var(--ease-out);
+}
+.line-one { translate: calc(var(--mx) * -14px) calc(var(--my) * -8px); }
+.line-two { translate: calc(var(--mx) * -24px) calc(var(--my) * -13px); }
+.hero-intro { translate: calc(var(--mx) * -6px) calc(var(--my) * -4px); }
+.hero-coordinate { translate: calc(var(--mx) * -4px) calc(var(--my) * -3px); }
+.hero-media { translate: calc(var(--mx) * 16px) calc(var(--my) * 10px); }
+.hero-seal { translate: calc(var(--mx) * 30px) calc(var(--my) * 18px); }
+
 @media (prefers-reduced-motion: reduce) {
+  .line-one, .line-two, .hero-intro, .hero-coordinate, .hero-media, .hero-seal {
+    translate: none; transition: none;
+  }
   .hero-enter { animation: none; opacity: 1; }
   .intro-replay { animation: none; }
   .intro-replay::after { display: none; }
@@ -397,11 +413,13 @@ defineEmits(['replay', 'enter'])
 /* 响应式（原 Home.vue 响应式段中卷首部分） */
 @media (max-width: 1100px) {
   .hero { min-height: auto; padding-top: 46px; }
-  .hero-scroll { grid-template-columns: 1fr; gap: 42px; padding: 26px 0; }
-  .hero-media { max-width: 620px; }
+  .hero-scroll { grid-template-columns: 1fr; gap: 38px; padding: 26px 0; }
+  .hero-media { width: 100%; }
+  .media-mount { height: clamp(380px, 58vh, 600px); }
 }
 @media (max-width: 760px) {
-  .hero-title { font-size: clamp(62px, 18vw, 104px); }
+  .hero-title { font-size: clamp(58px, 17vw, 96px); }
+  .media-mount { height: clamp(300px, 48vh, 460px); padding: 9px 9px 40px; }
   /* 窄屏：按钮收成紧凑胶囊，英文副标省掉，别和题字抢地方 */
   .intro-replay { gap: 9px; padding: 6px 15px 6px 6px; top: 8px; }
   .ir-dial { width: 34px; height: 34px; }
@@ -416,4 +434,95 @@ defineEmits(['replay', 'enter'])
   .hero-coordinate { gap: 14px; }
   .hero-folio { display: none; }
 }
+
+/* ===== 3D 增强：金尘漂移 / 印章呼吸 / 画心金泽 / 题字景深 ===== */
+.hero::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    radial-gradient(circle, rgba(208,165,95,.5) 1.4px, transparent 1.9px),
+    radial-gradient(circle, rgba(201,180,88,.4) 1px, transparent 1.5px),
+    radial-gradient(circle, rgba(143,181,115,.35) 1.2px, transparent 1.7px);
+  background-size: 190px 230px, 260px 310px, 340px 280px;
+  background-position: 12% 20%, 68% 8%, 40% 72%;
+  animation: hero-dust 26s linear infinite;
+  opacity: .55;
+}
+@keyframes hero-dust {
+  from { background-position: 12% 20%, 68% 8%, 40% 72%; }
+  to { background-position: 12% -80%, 68% -92%, 40% -28%; }
+}
+.hero-title { text-shadow: 0 2px 0 rgba(250,246,234,.9), 0 14px 28px rgba(74,54,18,.22), 0 34px 54px rgba(74,54,18,.14); }
+.live-dot { animation: live-pulse 2.6s ease-in-out infinite; }
+@keyframes live-pulse {
+  0%,100% { box-shadow: 0 0 0 3px rgba(91,115,83,.18), 0 0 0 0 rgba(91,115,83,.35); }
+  50% { box-shadow: 0 0 0 3px rgba(91,115,83,.12), 0 0 0 9px rgba(91,115,83,0); }
+}
+.hero-seal { animation: seal-fall .6s var(--ease-out) .8s both, seal-breathe 4.2s ease-in-out 1.6s infinite; }
+@keyframes seal-breathe {
+  0%,100% { box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 4px rgba(166,51,31,.7), 0 0 0 0 rgba(166,51,31,0); }
+  50% { box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 4px rgba(166,51,31,.85), 0 10px 26px -8px rgba(166,51,31,.55); }
+}
+.media-mount { overflow: hidden; }
+.media-mount::after {
+  content: ""; position: absolute; top: -20%; bottom: -20%; left: -45%; width: 36%;
+  background: linear-gradient(100deg, transparent, rgba(255,236,190,.42), transparent);
+  transform: skewX(-16deg); pointer-events: none; z-index: 3;
+  transition: left 1.1s var(--ease-out);
+}
+.hero-media:hover .media-mount::after { left: 118%; }
+.hero-coordinate b { text-shadow: 0 0 14px rgba(208,165,95,.45); }
+.pulse-button span { display: inline-block; animation: enter-bob 2.2s ease-in-out infinite; }
+@keyframes enter-bob { 0%,100% { transform: translate(0,0); } 50% { transform: translate(2px,3px); } }
+.scroll-axis { overflow: visible; }
+.axis-bottom::after { animation: axis-glow 3.4s ease-in-out infinite; }
+@keyframes axis-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(208,165,95,0); } 50% { box-shadow: 0 0 12px 2px rgba(208,165,95,.65); } }
+@media (prefers-reduced-motion: reduce) {
+  .hero::before, .live-dot, .pulse-button span, .axis-bottom::after { animation: none; }
+  .hero-seal { animation: none; opacity: .92; }
+  .media-mount::after { display: none; }
+}
+
+
+/* 首页按钮明显化（只改首页，不动导航） */
+.pulse-button {
+  min-height: 58px; padding: 0 34px;
+  border: 2px solid #22381f; border-radius: 999px;
+  background: linear-gradient(180deg, #3d5a3a, #2c4529);
+  color: #f7efda;
+  font-size: 15px; font-weight: 700; letter-spacing: .14em;
+  box-shadow: 0 5px 0 #1b2c19, 0 20px 30px -16px rgba(34, 56, 31, .65);
+  transition: transform .22s var(--ease-out), box-shadow .22s, background .22s;
+}
+.pulse-button::before { display: none; }
+.pulse-button:hover {
+  color: #fff8e2;
+  transform: translateY(-3px);
+  background: linear-gradient(180deg, #46663f, #33502e);
+  box-shadow: 0 8px 0 #1b2c19, 0 26px 36px -16px rgba(34, 56, 31, .7);
+}
+.pulse-button:active { transform: translateY(2px); box-shadow: 0 2px 0 #1b2c19; }
+.pulse-button:focus-visible { outline: 3px solid var(--cinnabar); outline-offset: 3px; }
+.ghost-link {
+  display: inline-flex; align-items: center; gap: 10px;
+  min-height: 58px; padding: 0 28px;
+  border: 2px solid rgba(120, 92, 40, .65); border-radius: 999px;
+  background: linear-gradient(180deg, #fffdf6, #f3ead3);
+  color: var(--ink);
+  font-size: 15px; font-weight: 700; letter-spacing: .1em;
+  box-shadow: 0 5px 0 rgba(120, 92, 40, .4), 0 18px 26px -16px rgba(88, 64, 20, .55);
+  transition: transform .22s var(--ease-out), box-shadow .22s, border-color .22s;
+}
+.ghost-link:hover {
+  transform: translateY(-3px);
+  border-color: var(--gold-ink);
+  box-shadow: 0 8px 0 rgba(120, 92, 40, .45), 0 24px 32px -16px rgba(88, 64, 20, .6);
+}
+.ghost-link:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(120, 92, 40, .4); }
+.ghost-link:focus-visible { outline: 3px solid var(--cinnabar); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .pulse-button, .ghost-link { transition: none; }
+  .pulse-button:hover, .ghost-link:hover,
+  .pulse-button:active, .ghost-link:active { transform: none; }
+}
+
 </style>

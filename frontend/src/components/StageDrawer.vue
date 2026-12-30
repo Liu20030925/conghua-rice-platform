@@ -175,4 +175,58 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .sd, .sd.open .sd-body > * { transition: none; animation: none; }
 }
+
+/* 纸本抽屉质感：宣纸底+细金内框+细暖金滚动条 */
+.sd.paper-drawer {
+  background:
+    radial-gradient(rgba(166, 140, 92, .05) 1px, transparent 1.4px) 0 0 / 22px 22px,
+    linear-gradient(160deg, #fdfaf1, #f4eee0);
+  padding: 22px 26px 16px;
+  transition: transform .38s cubic-bezier(.22, 1, .36, 1), visibility 0s linear .38s;
+}
+.sd.paper-drawer.open { transition: transform .38s cubic-bezier(.22, 1, .36, 1); }
+.sd.paper-drawer::before {
+  content: "";
+  position: absolute; inset: 9px;
+  border: 1px solid rgba(166, 140, 92, .3);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.sd.paper-drawer .sd-head {
+  position: relative;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(143, 106, 44, .35);
+}
+.sd.paper-drawer .sd-kicker { color: #8f6a2c; font-size: 9.5px; letter-spacing: .26em; }
+.sd.paper-drawer .sd-ht h2 { font-size: 32px; letter-spacing: .06em; margin-top: 6px; }
+.sd.paper-drawer .sd-close {
+  width: 44px; height: 44px;
+  border: 1.5px solid rgba(120, 92, 40, .5);
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fffdf6, #f3ead3);
+  color: #2a261f; font-size: 14px;
+  box-shadow: 0 3px 0 rgba(120, 92, 40, .35);
+  transition: transform .2s var(--ease-out), background .2s, color .2s, box-shadow .2s;
+}
+.sd.paper-drawer .sd-close:hover {
+  background: #a6331f; border-color: #8c2b18; color: #fdf1e0;
+  transform: translateY(-2px) rotate(90deg);
+  box-shadow: 0 5px 0 rgba(120, 40, 20, .4);
+}
+.sd.paper-drawer .sd-close:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(120, 92, 40, .35); }
+.sd.paper-drawer .sd-body {
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 116, 26, .45) transparent;
+  padding-right: 4px;
+}
+.sd.paper-drawer .sd-body::-webkit-scrollbar { width: 6px; }
+.sd.paper-drawer .sd-body::-webkit-scrollbar-track { background: transparent; }
+.sd.paper-drawer .sd-body::-webkit-scrollbar-thumb { background: rgba(168, 116, 26, .45); border-radius: 99px; }
+.sd.paper-drawer .sd-body::-webkit-scrollbar-thumb:hover { background: rgba(168, 116, 26, .75); }
+@media (prefers-reduced-motion: reduce) {
+  .sd.paper-drawer, .sd.paper-drawer.open { transition: none; }
+  .sd.paper-drawer .sd-close { transition: none; }
+  .sd.paper-drawer .sd-close:hover { transform: none; }
+}
 </style>
